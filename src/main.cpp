@@ -594,6 +594,9 @@ int main() {
         int    lastN           = 0;
         bool   needsUpdate     = true;
         bool   computing       = false;
+        bool   dragging        = false;
+        Vektorix::ComplexExpressionEngine::ParsedComplexExpr parsed;
+        bool   parsedValid     = false;
         std::future<DomainPixels> future;
         std::string error;
     };
@@ -1670,25 +1673,28 @@ int main() {
                                  "Phase portrait\0" "Magnitude\0"))
                     dc4d.needsUpdate = true;
 
-                const int N = (dc4d.resolutionIdx == 0) ? 128
-                            : (dc4d.resolutionIdx == 1) ? 256 : 512;
+                const int fullN = (dc4d.resolutionIdx == 0) ? 128
+                                : (dc4d.resolutionIdx == 1) ? 256 : 512;
+                const int N = dc4d.dragging ? 128 : fullN;
 
                 if (dc4d.needsUpdate && !dc4d.computing) {
                     dc4d.needsUpdate = false;
                     dc4d.error.clear();
                     try {
-                        auto parsed =
+                        dc4d.parsed =
                             Vektorix::ComplexExpressionEngine::parseWithVariable(
                                 dc4d.expression, "z");
+                        dc4d.parsedValid = true;
                         const double cx = dc4d.centerX, cy = dc4d.centerY;
                         const double sx = std::max(0.01, dc4d.spanX);
                         const double sy = std::max(0.01, dc4d.spanY);
                         const int scheme = dc4d.colorScheme;
                         dc4d.computing = true;
                         dc4d.future = std::async(std::launch::async,
-                            computeDomainPixels, std::move(parsed),
+                            computeDomainPixels, dc4d.parsed,
                             cx, cy, sx, sy, N, scheme);
                     } catch (const std::exception& error) {
+                        dc4d.parsedValid = false;
                         dc4d.error = error.what();
                         dc4d.computing = false;
                     }
@@ -1716,10 +1722,97 @@ int main() {
                     const float avail = ImGui::GetContentRegionAvail().x;
                     const float side  = std::max(64.0f,
                         std::min(avail, 640.0f * uiScale));
-                    ImGui::Image((ImTextureID)(intptr_t)dc4d.texture,
-                                 ImVec2(side, side));
+                    // Pertahankan rasio aspek: 1 unit x dan 1 unit y sama panjang.
+                    const double ratio = dc4d.spanY / std::max(1e-12, dc4d.spanX);
+                    const float imgH = std::clamp(side * (float)ratio,
+                                                  32.0f, 4096.0f);
+
+                    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                                        ImVec2(0.0f, 0.0f));
+                    ImGui::BeginChild("##dc4d_canvas", ImVec2(side, imgH),
+                                      ImGuiChildFlags_None,
+                                      ImGuiWindowFlags_NoScrollbar |
+                                      ImGuiWindowFlags_NoScrollWithMouse);
+                    const ImVec2 p0 = ImGui::GetCursorScreenPos();
+                    ImGui::InvisibleButton("##dc4d_surface",
+                                           ImVec2(side, imgH));
+                    const bool hovered = ImGui::IsItemHovered();
+                    const bool active  = ImGui::IsItemActive();
+                    const ImVec2 mouse = ImGui::GetIO().MousePos;
+                    const float u = std::clamp((mouse.x - p0.x) / side,
+                                               0.0f, 1.0f);
+                    const float v = std::clamp((mouse.y - p0.y) / imgH,
+                                               0.0f, 1.0f);
+                    const double hoverX = dc4d.centerX + (u - 0.5) * dc4d.spanX;
+                    const double hoverY = dc4d.centerY + (0.5 - v) * dc4d.spanY;
+
+                    // Geser (pan) dengan drag kiri; tetap jalan walau kursor keluar kanvas.
+                    if ((hovered || active) &&
+                        ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+                        const ImVec2 d = ImGui::GetIO().MouseDelta;
+                        dc4d.centerX -= d.x / side * dc4d.spanX;
+                        dc4d.centerY += d.y / imgH * dc4d.spanY;
+                        dc4d.dragging = true;
+                        dc4d.needsUpdate = true;
+                    }
+                    if (dc4d.dragging && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+                        dc4d.dragging = false;
+                        dc4d.needsUpdate = true;   // render ulang resolusi penuh
+                    }
+
+                    // Zoom di sekitar kursor (bukan di pusat gambar).
+                    if (hovered && ImGui::GetIO().MouseWheel != 0.0f) {
+                        const double factor = std::pow(0.9,
+                            (double)ImGui::GetIO().MouseWheel);
+                        const double newSpanX = dc4d.spanX * factor;
+                        const double newSpanY = dc4d.spanY * factor;
+                        if (newSpanX > 1e-6 && newSpanX < 1e6 &&
+                            newSpanY > 1e-6 && newSpanY < 1e6) {
+                            dc4d.spanX = newSpanX;
+                            dc4d.spanY = newSpanY;
+                            dc4d.centerX = hoverX - (u - 0.5) * dc4d.spanX;
+                            dc4d.centerY = hoverY - (0.5 - v) * dc4d.spanY;
+                            dc4d.needsUpdate = true;
+                        }
+                    }
+
+                    ImGui::GetWindowDrawList()->AddImage(
+                        (ImTextureID)(intptr_t)dc4d.texture, p0,
+                        ImVec2(p0.x + side, p0.y + imgH));
+
+                    if (hovered || active) {
+                        ImGui::SetMouseCursor(active
+                            ? ImGuiMouseCursor_ResizeAll
+                            : ImGuiMouseCursor_Hand);
+                    }
+
+                    if (hovered && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+                        if (dc4d.parsedValid) {
+                            auto r = Vektorix::ComplexExpressionEngine::evaluateAt(
+                                dc4d.parsed, {hoverX, hoverY});
+                            if (r.success) {
+                                ImGui::SetTooltip(
+                                    "z = %.4g %+.4gi\nf(z) = %.4g %+.4gi",
+                                    hoverX, hoverY,
+                                    r.value.real(), r.value.imag());
+                            } else {
+                                ImGui::SetTooltip(
+                                    "z = %.4g %+.4gi\nf(z) = (%s)",
+                                    hoverX, hoverY,
+                                    r.errorMessage.c_str());
+                            }
+                        } else {
+                            ImGui::SetTooltip("z = %.4g %+.4gi",
+                                              hoverX, hoverY);
+                        }
+                    }
+
+                    ImGui::EndChild();
+                    ImGui::PopStyleVar();
+
                     ImGui::TextDisabled(
-                        "x ∈ [%.3f, %.3f]   y ∈ [%.3f, %.3f]",
+                        "x ∈ [%.3f, %.3f]   y ∈ [%.3f, %.3f]"
+                        "   (drag = geser, scroll = zoom)",
                         dc4d.centerX - dc4d.spanX * 0.5,
                         dc4d.centerX + dc4d.spanX * 0.5,
                         dc4d.centerY - dc4d.spanY * 0.5,
