@@ -1,3 +1,0 @@
-C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/_deps/imgui-subbuild/CMakeFiles/imgui-populate.dir
-C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/_deps/imgui-subbuild/CMakeFiles/edit_cache.dir
-C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/_deps/imgui-subbuild/CMakeFiles/rebuild_cache.dir

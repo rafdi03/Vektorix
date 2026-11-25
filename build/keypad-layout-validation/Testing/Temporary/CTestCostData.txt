@@ -1,3 +1,0 @@
-VektorixCoreTests 20 0.112473
-VektorixValidationTests 10 0.188506
----
