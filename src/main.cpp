@@ -769,6 +769,14 @@ int main() {
         }
 
         ImGui_ImplOpenGL3_NewFrame(); ImGui_ImplGlfw_NewFrame(); ImGui::NewFrame();
+
+        // Jika drag kanvas 4D terputus (Alt+Tab, lepas mouse di jendela lain),
+        // pulihkan state agar tab tidak terus merender resolusi rendah.
+        if (dc4d.dragging && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            dc4d.dragging = false;
+            dc4d.needsUpdate = true;
+        }
+
         const float uiScale = zoomFontSizes[appliedZoomIndex] / 18.0f;
         const MathPreviewModel mathPreview = buildMathPreview(inputBuf);
 
