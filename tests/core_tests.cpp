@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <iostream>
 #include <limits>
+#include <numbers>
 #include <fstream>
 #include <filesystem>
 #include <stdexcept>
@@ -227,6 +228,34 @@ int main() {
         std::complex<double>(4.0, 5.0) / std::complex<double>(2.0, -1.0);
     check(complexResult.success && std::abs(complexResult.value - expectedComplex) < 1e-12,
           "worksheet complex expression");
+
+    {
+        using ComplexEngine = Vektorix::ComplexExpressionEngine;
+        const std::complex<double> z(0.3, -0.7);
+        auto matches = [&](const char* expression,
+                           const std::complex<double>& expected,
+                           double tolerance = 1e-12) {
+            auto parsed = ComplexEngine::parseWithVariable(expression, "z");
+            auto evaluated = ComplexEngine::evaluateAt(parsed, z);
+            check(evaluated.success && std::abs(evaluated.value - expected) < tolerance,
+                  std::string("complex AST walker: ") + expression);
+        };
+
+        matches("z", z, 1e-15);
+        matches("z^2", z * z);
+        matches("1/z", 1.0 / z);
+        matches("sin(z)", std::sin(z));
+        matches("exp(z)", std::exp(z));
+        matches("z^3 - 1", std::pow(z, 3) - 1.0);
+        matches("(z+1)/(z-1)", (z + 1.0) / (z - 1.0));
+        matches("2i*z", std::complex<double>(0.0, 2.0) * z);
+        matches("pi", std::complex<double>(std::numbers::pi_v<double>, 0.0), 1e-15);
+
+        auto unknown = ComplexEngine::parseWithVariable("z + q", "z");
+        auto unknownResult = ComplexEngine::evaluateAt(unknown, z);
+        check(!unknownResult.success && !unknownResult.errorMessage.empty(),
+              "complex AST walker rejects unknown variables");
+    }
     const auto photonEnergy = Vektorix::PhotonEnergyEngine::energyInElectronVolts(532.0);
     check(photonEnergy.success &&
           std::abs(photonEnergy.finalValue -

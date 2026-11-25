@@ -28,6 +28,7 @@ private:
                token == "asinh" || token == "acosh" || token == "atanh" ||
                token == "sqrt" || token == "cbrt" || token == "root" ||
                token == "ln" || token == "log" || token == "abs" ||
+               token == "conj" || token == "re" || token == "im" || token == "arg" ||
                token == "exp" || token == "fact" || token == "floor" ||
                token == "ceil" || token == "round";
     }
