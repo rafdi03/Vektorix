@@ -13,7 +13,8 @@ enum class TI84Tab {
     MATRIX_SOLVER,
     ELECTRICAL_PHYSICS,
     EMBEDDED_QALCULATE,
-    IMAGE_OCR
+    IMAGE_OCR,
+    COMPLEX_4D
 };
 
 class TI84Keypad {

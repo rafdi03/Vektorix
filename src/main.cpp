@@ -12,6 +12,8 @@
 #include <cstdint>
 #include <chrono>
 #include <future>
+#include <complex>
+#include <numbers>
 #include <cstdio>
 #include <sstream>
 #include <iomanip>
@@ -283,6 +285,102 @@ static MathPreviewModel buildMathPreview(const char* buffer) {
     return model;
 }
 
+// ============================================================
+// Domain Coloring 4D — evaluasi kompleks berbasis AST
+// ============================================================
+
+#ifndef GL_CLAMP_TO_EDGE
+#define GL_CLAMP_TO_EDGE 0x812F
+#endif
+
+static void complexToRgba(std::complex<double> w, int scheme,
+                          unsigned char* out) {
+    const double re = w.real(), im = w.imag();
+    if (!std::isfinite(re) || !std::isfinite(im)) {
+        out[0] = out[1] = out[2] = 0; out[3] = 255; return;
+    }
+    const double mag = std::abs(w);
+    const double arg = std::atan2(im, re);
+    const double pi  = std::numbers::pi_v<double>;
+    double hue = (arg + pi) / (2.0 * pi);
+    double sat = 1.0;
+    double val;
+    if (scheme == 0) {
+        val = (mag < 1e-15) ? 0.0
+              : 0.55 + 0.45 * std::tanh(std::log2(mag) * 0.35);
+    } else {
+        val = 1.0 - std::exp(-mag);
+        sat = 0.55 + 0.45 * std::min(1.0, mag);
+    }
+    const double h6 = hue * 6.0;
+    const int    i  = (int)h6;
+    const double f  = h6 - i;
+    const double p  = val * (1 - sat);
+    const double q  = val * (1 - sat * f);
+    const double t  = val * (1 - sat * (1 - f));
+    double r = 0, g = 0, b = 0;
+    switch (((i % 6) + 6) % 6) {
+        case 0: r = val; g = t;   b = p;   break;
+        case 1: r = q;   g = val; b = p;   break;
+        case 2: r = p;   g = val; b = t;   break;
+        case 3: r = p;   g = q;   b = val; break;
+        case 4: r = t;   g = p;   b = val; break;
+        case 5: r = val; g = p;   b = q;   break;
+    }
+    out[0] = (unsigned char)std::clamp(r * 255.0, 0.0, 255.0);
+    out[1] = (unsigned char)std::clamp(g * 255.0, 0.0, 255.0);
+    out[2] = (unsigned char)std::clamp(b * 255.0, 0.0, 255.0);
+    out[3] = 255;
+}
+
+struct DomainPixels {
+    int N = 0;
+    int scheme = 0;
+    std::string error;
+    std::vector<unsigned char> rgba;
+};
+
+static DomainPixels computeDomainPixels(
+        Vektorix::ComplexExpressionEngine::ParsedComplexExpr parsed,
+        double cx, double cy, double sx, double sy, int N, int scheme) {
+    DomainPixels out;
+    out.N = N;
+    out.scheme = scheme;
+    out.rgba.resize((std::size_t)N * N * 4);
+    std::string firstError;
+    const double inv = 1.0 / static_cast<double>(N - 1);
+    for (int py = 0; py < N; ++py) {
+        // py = 0 di atas → bagian imajiner positif (orientasi matematika)
+        const double imag = cy + (0.5 - (double)py * inv) * sy;
+        for (int px = 0; px < N; ++px) {
+            const double real = cx + ((double)px * inv - 0.5) * sx;
+            auto r = Vektorix::ComplexExpressionEngine::evaluateAt(
+                parsed, {real, imag});
+            if (!r.success && firstError.empty()) firstError = r.errorMessage;
+            complexToRgba(r.success ? r.value
+                                    : std::complex<double>{
+                                          std::numeric_limits<double>::quiet_NaN(),
+                                          std::numeric_limits<double>::quiet_NaN()},
+                          scheme, &out.rgba[((std::size_t)py * N + px) * 4]);
+        }
+    }
+    out.error = firstError;
+    return out;
+}
+
+static void uploadDomainTexture(GLuint& tex, int N,
+                                const std::vector<unsigned char>& px) {
+    if (tex == 0) glGenTextures(1, &tex);
+    glBindTexture(GL_TEXTURE_2D, tex);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, N, N, 0, GL_RGBA,
+                 GL_UNSIGNED_BYTE, px.data());
+}
+
 int main() {
     if (!glfwInit()) return 1;
 
@@ -483,6 +581,23 @@ int main() {
     } inputCursor;
     inputCursor.position = cursorPos;
     inputCursor.externalPosition = &cursorPos;
+
+    struct DomainColoringState {
+        char expression[256]   = "sin(z)";
+        double centerX         = 0.0;
+        double centerY         = 0.0;
+        double spanX           = 8.0;
+        double spanY           = 6.0;
+        int    resolutionIdx   = 1;     // 0=128, 1=256, 2=512
+        int    colorScheme     = 0;     // 0=phase, 1=magnitude
+        GLuint texture         = 0;
+        int    lastN           = 0;
+        bool   needsUpdate     = true;
+        bool   computing       = false;
+        std::future<DomainPixels> future;
+        std::string error;
+    };
+    DomainColoringState dc4d;
 
     auto runCalculation = [&]() {
         if (inputBuf[0] == '\0') {
@@ -714,6 +829,7 @@ int main() {
             if (ImGui::MenuItem("Biner & Satuan")) activeTab = Vektorix::TI84Tab::EMBEDDED_QALCULATE;
             if (ImGui::MenuItem("Pengelola Satuan")) showUnitManager = true;
             if (ImGui::MenuItem("Hitung dari Gambar (OCR)")) activeTab = Vektorix::TI84Tab::IMAGE_OCR;
+            if (ImGui::MenuItem("Visualisasi Kompleks 4D")) activeTab = Vektorix::TI84Tab::COMPLEX_4D;
             ImGui::Separator();
             if (ImGui::MenuItem("Atur Pintasan Keyboard")) showKeySettings = true;
             ImGui::EndPopup();
@@ -1483,7 +1599,134 @@ int main() {
                     ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
                                        "%s", ocrError.c_str());
             }
-            
+
+            if (activeTab == Vektorix::TI84Tab::COMPLEX_4D) {
+                ImGui::TextColored(ImVec4(0.72f, 0.85f, 1.0f, 1.0f),
+                    "Domain Coloring 4D — w = f(z) di bidang kompleks");
+                ImGui::TextDisabled(
+                    "Hue = argumen f(z); kecerahan = magnitude. "
+                    "Zero dan pole terlihat sebagai pusaran warna.");
+
+                const char* presets[] = {"z", "z^2", "1/z", "sin(z)", "exp(z)",
+                                         "z^3-1", "(z^2-1)/(z^2+1)"};
+                for (const char* preset : presets) {
+                    if (ImGui::SmallButton(preset)) {
+                        std::strncpy(dc4d.expression, preset,
+                                     sizeof(dc4d.expression) - 1);
+                        dc4d.expression[sizeof(dc4d.expression) - 1] = '\0';
+                        dc4d.needsUpdate = true;
+                    }
+                    ImGui::SameLine();
+                }
+                ImGui::NewLine();
+
+                ImGui::SetNextItemWidth(360.0f * uiScale);
+                if (ImGui::InputText("##dc4d_expr", dc4d.expression,
+                                     sizeof(dc4d.expression),
+                                     ImGuiInputTextFlags_EnterReturnsTrue)) {
+                    dc4d.needsUpdate = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::Button("Render", ImVec2(90.0f * uiScale, 0)))
+                    dc4d.needsUpdate = true;
+                ImGui::SameLine();
+                if (ImGui::Button("Reset view")) {
+                    dc4d.centerX = 0; dc4d.centerY = 0;
+                    dc4d.spanX = 8;   dc4d.spanY = 6;
+                    dc4d.needsUpdate = true;
+                }
+
+                ImGui::TextUnformatted("cx");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(90.0f * uiScale);
+                if (ImGui::InputDouble("##dc4d_cx", &dc4d.centerX, 0, 0, "%.4f"))
+                    dc4d.needsUpdate = true;
+                ImGui::SameLine();
+                ImGui::TextUnformatted("cy");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(90.0f * uiScale);
+                if (ImGui::InputDouble("##dc4d_cy", &dc4d.centerY, 0, 0, "%.4f"))
+                    dc4d.needsUpdate = true;
+                ImGui::SameLine();
+                ImGui::TextUnformatted("spanX");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(90.0f * uiScale);
+                if (ImGui::InputDouble("##dc4d_sx", &dc4d.spanX, 0, 0, "%.4f"))
+                    dc4d.needsUpdate = true;
+                ImGui::SameLine();
+                ImGui::TextUnformatted("spanY");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(90.0f * uiScale);
+                if (ImGui::InputDouble("##dc4d_sy", &dc4d.spanY, 0, 0, "%.4f"))
+                    dc4d.needsUpdate = true;
+
+                ImGui::SetNextItemWidth(150.0f * uiScale);
+                if (ImGui::Combo("Resolusi", &dc4d.resolutionIdx,
+                                 "128 x 128\0" "256 x 256\0" "512 x 512\0"))
+                    dc4d.needsUpdate = true;
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(150.0f * uiScale);
+                if (ImGui::Combo("Skema", &dc4d.colorScheme,
+                                 "Phase portrait\0" "Magnitude\0"))
+                    dc4d.needsUpdate = true;
+
+                const int N = (dc4d.resolutionIdx == 0) ? 128
+                            : (dc4d.resolutionIdx == 1) ? 256 : 512;
+
+                if (dc4d.needsUpdate && !dc4d.computing) {
+                    dc4d.needsUpdate = false;
+                    dc4d.error.clear();
+                    try {
+                        auto parsed =
+                            Vektorix::ComplexExpressionEngine::parseWithVariable(
+                                dc4d.expression, "z");
+                        const double cx = dc4d.centerX, cy = dc4d.centerY;
+                        const double sx = std::max(0.01, dc4d.spanX);
+                        const double sy = std::max(0.01, dc4d.spanY);
+                        const int scheme = dc4d.colorScheme;
+                        dc4d.computing = true;
+                        dc4d.future = std::async(std::launch::async,
+                            computeDomainPixels, std::move(parsed),
+                            cx, cy, sx, sy, N, scheme);
+                    } catch (const std::exception& error) {
+                        dc4d.error = error.what();
+                        dc4d.computing = false;
+                    }
+                }
+
+                if (dc4d.computing && dc4d.future.valid() &&
+                    dc4d.future.wait_for(std::chrono::seconds(0)) ==
+                        std::future_status::ready) {
+                    DomainPixels px = dc4d.future.get();
+                    uploadDomainTexture(dc4d.texture, px.N, px.rgba);
+                    dc4d.lastN = px.N;
+                    if (!px.error.empty()) dc4d.error = px.error;
+                    dc4d.computing = false;
+                }
+
+                if (dc4d.computing) {
+                    ImGui::TextColored(ImVec4(0.85f, 0.85f, 0.55f, 1.0f),
+                                       "Menghitung %dx%d...", N, N);
+                } else if (!dc4d.error.empty()) {
+                    ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
+                                       "%s", dc4d.error.c_str());
+                }
+
+                if (dc4d.texture != 0) {
+                    const float avail = ImGui::GetContentRegionAvail().x;
+                    const float side  = std::max(64.0f,
+                        std::min(avail, 640.0f * uiScale));
+                    ImGui::Image((ImTextureID)(intptr_t)dc4d.texture,
+                                 ImVec2(side, side));
+                    ImGui::TextDisabled(
+                        "x ∈ [%.3f, %.3f]   y ∈ [%.3f, %.3f]",
+                        dc4d.centerX - dc4d.spanX * 0.5,
+                        dc4d.centerX + dc4d.spanX * 0.5,
+                        dc4d.centerY - dc4d.spanY * 0.5,
+                        dc4d.centerY + dc4d.spanY * 0.5);
+                }
+            }
+
             ImGui::EndChild();
         }
 
@@ -1567,6 +1810,8 @@ int main() {
         glfwSwapBuffers(window);
     }
     
+    if (dc4d.computing && dc4d.future.valid()) dc4d.future.wait();
+    if (dc4d.texture != 0) { glDeleteTextures(1, &dc4d.texture); dc4d.texture = 0; }
     if (selectedImageTexture != 0) glDeleteTextures(1, &selectedImageTexture);
     ImGui_ImplOpenGL3_Shutdown(); ImGui_ImplGlfw_Shutdown();
     ImPlot::DestroyContext(); ImGui::DestroyContext();
