@@ -3,8 +3,10 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 #include <implot.h>
+#include <implot3d.h>
 #include <cctype>
 #include <cstring>
+#include <cmath>
 #include <algorithm>
 #include <vector>
 #include <string>
@@ -400,6 +402,7 @@ int main() {
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImPlot::CreateContext();
+    ImPlot3D::CreateContext();
 
     ImGuiIO& initIO = ImGui::GetIO();
     float contentScaleX = 1.0f;
@@ -601,6 +604,123 @@ int main() {
         std::string error;
     };
     DomainColoringState dc4d;
+
+    struct Surface3DState {
+        char expression[256] = "4 * cos(sqrt(x^2 + y^2) + a)";
+        char parameterName[16] = "a";
+        double paramValue = 0.0;
+        double paramMin = -10.0;
+        double paramMax = 10.0;
+        float range = 10.0f;
+        int resolution = 48;
+        bool animate = false;
+        float animSpeed = 1.0f;
+        bool needsUpdate = true;
+        bool needsFit = true;
+        float zMin = -1.0f;
+        float zMax = 1.0f;
+        std::vector<float> xData;
+        std::vector<float> yData;
+        std::vector<float> zData;
+        std::string error;
+    };
+    Surface3DState surf3d;
+
+    // Bangun ulang mesh z = f(x, y) memakai AST yang sudah ada.
+    // Parameter keempat (default "a") ikut masuk sebagai variabel.
+    auto rebuildSurface3D = [&]() {
+        surf3d.error.clear();
+        surf3d.xData.clear();
+        surf3d.yData.clear();
+        surf3d.zData.clear();
+        try {
+            const auto ast = Vektorix::Parser::parse(std::string(surf3d.expression));
+            const int N = std::clamp(surf3d.resolution, 4, 120);
+            const double range = std::clamp((double)surf3d.range, 0.1, 100.0);
+            const std::string paramName(surf3d.parameterName);
+
+            std::unordered_map<std::string, double> variables;
+            variables["x"] = 0.0;
+            variables["y"] = 0.0;
+            if (!paramName.empty()) variables[paramName] = surf3d.paramValue;
+
+            const int total = N * N;
+            surf3d.xData.reserve(total);
+            surf3d.yData.reserve(total);
+            surf3d.zData.reserve(total);
+            std::vector<double> raw;
+            raw.reserve(total);
+
+            int successCount = 0;
+            std::string firstError;
+            for (int iy = 0; iy < N; ++iy) {
+                const double y = -range + 2.0 * range * iy / (N - 1);
+                for (int ix = 0; ix < N; ++ix) {
+                    const double x = -range + 2.0 * range * ix / (N - 1);
+                    variables["x"] = x;
+                    variables["y"] = y;
+                    if (!paramName.empty()) variables[paramName] = surf3d.paramValue;
+
+                    const auto result = solver.evaluate(ast, degreeMode, variables);
+                    if (result.success) {
+                        raw.push_back(result.finalValue);
+                        ++successCount;
+                    } else {
+                        if (firstError.empty()) firstError = result.errorMessage;
+                        raw.push_back(std::nan(""));
+                    }
+                    surf3d.xData.push_back((float)x);
+                    surf3d.yData.push_back((float)y);
+                }
+            }
+
+            if (successCount == 0) {
+                surf3d.error = firstError.empty()
+                    ? "Tidak ada titik yang bisa dievaluasi."
+                    : firstError;
+                surf3d.xData.clear();
+                surf3d.yData.clear();
+                return;
+            }
+
+            // Batas z robust: buang 2% ekstrem agar asimtot tidak
+            // menghancurkan skala seluruh permukaan.
+            std::vector<double> finite;
+            finite.reserve(successCount);
+            for (double value : raw)
+                if (std::isfinite(value)) finite.push_back(value);
+            std::sort(finite.begin(), finite.end());
+            auto percentile = [&](double p) {
+                const double pos = p * (double)(finite.size() - 1);
+                return finite[(std::size_t)std::llround(pos)];
+            };
+            double lo = percentile(0.02);
+            double hi = percentile(0.98);
+            if (!(hi > lo)) {
+                const double middle = (lo + hi) * 0.5;
+                lo = middle - 1.0;
+                hi = middle + 1.0;
+            }
+            const double pad = (hi - lo) * 0.05;
+            lo -= pad;
+            hi += pad;
+
+            for (double value : raw) {
+                double z = value;
+                if (std::isnan(z)) z = 0.0;
+                else if (z < lo) z = lo;
+                else if (z > hi) z = hi;
+                surf3d.zData.push_back((float)z);
+            }
+            surf3d.zMin = (float)lo;
+            surf3d.zMax = (float)hi;
+        } catch (const std::exception& error) {
+            surf3d.error = error.what();
+            surf3d.xData.clear();
+            surf3d.yData.clear();
+            surf3d.zData.clear();
+        }
+    };
 
     auto runCalculation = [&]() {
         if (inputBuf[0] == '\0') {
@@ -841,6 +961,7 @@ int main() {
             if (ImGui::MenuItem("Pengelola Satuan")) showUnitManager = true;
             if (ImGui::MenuItem("Hitung dari Gambar (OCR)")) activeTab = Vektorix::TI84Tab::IMAGE_OCR;
             if (ImGui::MenuItem("Visualisasi Kompleks 4D")) activeTab = Vektorix::TI84Tab::COMPLEX_4D;
+            if (ImGui::MenuItem("Grafik Permukaan 3D (4D)")) activeTab = Vektorix::TI84Tab::GRAPH_3D;
             ImGui::Separator();
             if (ImGui::MenuItem("Atur Pintasan Keyboard")) showKeySettings = true;
             ImGui::EndPopup();
@@ -1828,6 +1949,154 @@ int main() {
                 }
             }
 
+            if (activeTab == Vektorix::TI84Tab::GRAPH_3D) {
+                ImGui::TextColored(ImVec4(0.72f, 0.85f, 1.0f, 1.0f),
+                    "Grafik Permukaan 3D + Parameter 4D");
+                ImGui::TextDisabled(
+                    "z = f(x, y) dengan parameter tambahan. "
+                    "Drag = putar, scroll = zoom, drag kanan = geser.");
+
+                ImGui::SetNextItemWidth(420.0f * uiScale);
+                if (ImGui::InputText("##surf3d_expr", surf3d.expression,
+                                     sizeof(surf3d.expression),
+                                     ImGuiInputTextFlags_EnterReturnsTrue))
+                    surf3d.needsUpdate = true;
+                ImGui::SameLine();
+                if (ImGui::Button("Plot")) surf3d.needsUpdate = true;
+
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Saddle")) {
+                    std::strncpy(surf3d.expression, "x^2 - y^2",
+                                 sizeof(surf3d.expression) - 1);
+                    surf3d.expression[sizeof(surf3d.expression) - 1] = '\0';
+                    surf3d.needsUpdate = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Gelombang")) {
+                    std::strncpy(surf3d.expression,
+                                 "4 * cos(sqrt(x^2 + y^2) + a)",
+                                 sizeof(surf3d.expression) - 1);
+                    surf3d.expression[sizeof(surf3d.expression) - 1] = '\0';
+                    surf3d.needsUpdate = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Paraboloid")) {
+                    std::strncpy(surf3d.expression,
+                                 "0.5 * (x^2 + y^2)",
+                                 sizeof(surf3d.expression) - 1);
+                    surf3d.expression[sizeof(surf3d.expression) - 1] = '\0';
+                    surf3d.needsUpdate = true;
+                }
+                ImGui::SameLine();
+                if (ImGui::SmallButton("Ripple")) {
+                    std::strncpy(surf3d.expression,
+                                 "sin(sqrt(x^2 + y^2) * a) / (1 + 0.2 * sqrt(x^2 + y^2))",
+                                 sizeof(surf3d.expression) - 1);
+                    surf3d.expression[sizeof(surf3d.expression) - 1] = '\0';
+                    surf3d.needsUpdate = true;
+                }
+
+                ImGui::SetNextItemWidth(120.0f * uiScale);
+                if (ImGui::InputText("Parameter", surf3d.parameterName,
+                                     sizeof(surf3d.parameterName)))
+                    surf3d.needsUpdate = true;
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(90.0f * uiScale);
+                if (ImGui::InputDouble("Min", &surf3d.paramMin, 0.0, 0.0, "%.2f"))
+                    surf3d.needsUpdate = true;
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(90.0f * uiScale);
+                if (ImGui::InputDouble("Max", &surf3d.paramMax, 0.0, 0.0, "%.2f"))
+                    surf3d.needsUpdate = true;
+                ImGui::SameLine();
+                ImGui::Checkbox("Animasi", &surf3d.animate);
+                if (surf3d.animate) {
+                    ImGui::SameLine();
+                    ImGui::SetNextItemWidth(120.0f * uiScale);
+                    ImGui::SliderFloat("Kecepatan", &surf3d.animSpeed,
+                                       0.05f, 5.0f, "%.2fx");
+                }
+
+                ImGui::SetNextItemWidth(420.0f * uiScale);
+                const std::string paramLabel =
+                    "Parameter " + std::string(surf3d.parameterName);
+                if (ImGui::SliderScalar(("##" + paramLabel).c_str(),
+                                        ImGuiDataType_Double,
+                                        &surf3d.paramValue,
+                                        &surf3d.paramMin, &surf3d.paramMax,
+                                        "%.4f"))
+                    surf3d.needsUpdate = true;
+                ImGui::SameLine();
+                ImGui::Text("%s = %.4f", surf3d.parameterName,
+                            surf3d.paramValue);
+
+                ImGui::SetNextItemWidth(180.0f * uiScale);
+                if (ImGui::SliderInt("Resolusi", &surf3d.resolution, 10, 100))
+                    surf3d.needsUpdate = true;
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(180.0f * uiScale);
+                if (ImGui::SliderFloat("Rentang x/y", &surf3d.range,
+                                       1.0f, 25.0f, "%.1f"))
+                    surf3d.needsUpdate = true;
+                ImGui::SameLine();
+                if (ImGui::Button("Reset tampilan")) surf3d.needsFit = true;
+
+                if (surf3d.animate) {
+                    const double span = surf3d.paramMax - surf3d.paramMin;
+                    surf3d.paramValue +=
+                        (double)(ImGui::GetIO().DeltaTime * surf3d.animSpeed);
+                    if (span > 1e-9 && surf3d.paramValue > surf3d.paramMax) {
+                        surf3d.paramValue = surf3d.paramMin +
+                            std::fmod(surf3d.paramValue - surf3d.paramMin, span);
+                    }
+                    surf3d.needsUpdate = true;
+                }
+
+                if (surf3d.needsUpdate) {
+                    rebuildSurface3D();
+                    surf3d.needsUpdate = false;
+                    surf3d.needsFit = true;
+                }
+
+                if (!surf3d.error.empty()) {
+                    ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
+                                       "%s", surf3d.error.c_str());
+                }
+
+                if (!surf3d.xData.empty() &&
+                    surf3d.xData.size() == surf3d.yData.size() &&
+                    surf3d.xData.size() == surf3d.zData.size()) {
+                    const int N = surf3d.resolution;
+                    ImPlot3DSpec spec;
+                    spec.FillAlpha = 0.85f;
+                    spec.Flags = ImPlot3DSurfaceFlags_NoMarkers;
+                    if (ImPlot3D::BeginPlot("##Surface3DPlot",
+                                            ImVec2(-1.0f, -1.0f),
+                                            ImPlot3DFlags_NoTitle)) {
+                        ImPlot3D::SetupAxes("x", "y", "z");
+                        ImPlot3D::SetupAxesLimits(
+                            -surf3d.range, surf3d.range,
+                            -surf3d.range, surf3d.range,
+                            surf3d.zMin, surf3d.zMax,
+                            surf3d.needsFit ? ImPlot3DCond_Always
+                                            : ImPlot3DCond_Once);
+                        surf3d.needsFit = false;
+                        ImPlot3D::PlotSurface(
+                            "z = f(x, y)",
+                            surf3d.xData.data(),
+                            surf3d.yData.data(),
+                            surf3d.zData.data(),
+                            N, N,
+                            (double)surf3d.zMin, (double)surf3d.zMax,
+                            spec);
+                        ImPlot3D::EndPlot();
+                    }
+                } else if (surf3d.error.empty()) {
+                    ImGui::TextDisabled(
+                        "Belum ada permukaan. Masukkan ekspresi lalu tekan Enter.");
+                }
+            }
+
             ImGui::EndChild();
         }
 
@@ -1915,7 +2184,7 @@ int main() {
     if (dc4d.texture != 0) { glDeleteTextures(1, &dc4d.texture); dc4d.texture = 0; }
     if (selectedImageTexture != 0) glDeleteTextures(1, &selectedImageTexture);
     ImGui_ImplOpenGL3_Shutdown(); ImGui_ImplGlfw_Shutdown();
-    ImPlot::DestroyContext(); ImGui::DestroyContext();
+    ImPlot3D::DestroyContext(); ImPlot::DestroyContext(); ImGui::DestroyContext();
     glfwDestroyWindow(window); glfwTerminate();
     return 0;
 }

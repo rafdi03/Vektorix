@@ -14,7 +14,8 @@ enum class TI84Tab {
     ELECTRICAL_PHYSICS,
     EMBEDDED_QALCULATE,
     IMAGE_OCR,
-    COMPLEX_4D
+    COMPLEX_4D,
+    GRAPH_3D
 };
 
 class TI84Keypad {
