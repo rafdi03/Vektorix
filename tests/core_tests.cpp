@@ -1,0 +1,539 @@
+#include "core/calculus.hpp"
+#include "core/calculus_input.hpp"
+#include "core/advanced_calculus.hpp"
+#include "core/complex_math.hpp"
+#include "core/photon_energy.hpp"
+#include "core/electrical.hpp"
+#include "core/embedded_qalculate.hpp"
+#include "core/advanced_math.hpp"
+#include "core/function_table.hpp"
+#include "core/parser.hpp"
+#include "core/solver.hpp"
+#include "ocr/tesseract_engine.hpp"
+#include "ocr/math_text.hpp"
+#include "ocr/problem_detector.hpp"
+#include "ocr/image_loader.hpp"
+
+#include <cmath>
+#include <cstdlib>
+#include <iostream>
+#include <limits>
+#include <fstream>
+#include <filesystem>
+#include <stdexcept>
+#include <string>
+
+namespace {
+
+int failures = 0;
+
+void check(bool condition, const std::string& name) {
+    if (!condition) {
+        std::cerr << "FAIL: " << name << '\n';
+        ++failures;
+    }
+}
+
+void checkValue(const std::string& expression, double expected, bool degreeMode = false) {
+    Vektorix::Solver solver;
+    auto result = solver.evaluate(Vektorix::Parser::parse(expression), degreeMode);
+    check(result.success && std::abs(result.finalValue - expected) < 1e-9,
+          expression + " evaluates to expected value");
+}
+
+void checkRejected(const std::string& expression) {
+    Vektorix::Solver solver;
+    try {
+        auto result = solver.evaluate(Vektorix::Parser::parse(expression));
+        check(!result.success, expression + " is rejected");
+    } catch (const std::exception&) {
+        check(true, expression + " is rejected");
+    }
+}
+
+template <typename Function>
+void checkOutOfRange(Function&& function, const std::string& name) {
+    try {
+        function();
+        check(false, name);
+    } catch (const std::out_of_range&) {
+        check(true, name);
+    } catch (const std::exception&) {
+        check(false, name + " throws the expected exception type");
+    }
+}
+
+}
+
+int main() {
+    const std::filesystem::path imageTestDirectory = std::filesystem::temp_directory_path() /
+        ("vektorix_image_test_" + std::to_string(GetCurrentProcessId()));
+    bool imageLoaded = false;
+    std::string imageTestError;
+    try {
+        std::filesystem::create_directory(imageTestDirectory);
+        const std::filesystem::path bitmapPath = imageTestDirectory / L"pixel.bmp";
+        const unsigned char bitmap[] = {
+            0x42, 0x4D, 0x3A, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x36, 0x00, 0x00, 0x00,
+            0x28, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00,
+            0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00, 0x13, 0x0B, 0x00, 0x00,
+            0x13, 0x0B, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xFF, 0x00,
+            0x00, 0x00
+        };
+        std::ofstream bitmapFile(bitmapPath, std::ios::binary);
+        bitmapFile.write(reinterpret_cast<const char*>(bitmap), sizeof(bitmap));
+        bitmapFile.close();
+        const auto decoded = Vektorix::loadRgbaImage(bitmapPath);
+        imageLoaded = decoded.width == 1 && decoded.height == 1 &&
+                      decoded.pixels.size() == 4 && decoded.pixels[2] == 255 &&
+                      decoded.pixels[3] == 255;
+        if (!imageLoaded) {
+            imageTestError = "decoded " + std::to_string(decoded.width) + "x" +
+                std::to_string(decoded.height) + ", RGBA=" +
+                (decoded.pixels.size() == 4
+                    ? std::to_string(decoded.pixels[0]) + "," + std::to_string(decoded.pixels[1]) +
+                      "," + std::to_string(decoded.pixels[2]) + "," +
+                      std::to_string(decoded.pixels[3])
+                    : std::to_string(decoded.pixels.size()) + " bytes");
+        }
+    } catch (const std::exception& error) {
+        imageLoaded = false;
+        imageTestError = error.what();
+    }
+    std::error_code imageCleanupError;
+    std::filesystem::remove_all(imageTestDirectory, imageCleanupError);
+    check(imageLoaded, "Windows Imaging Component decodes a BMP to RGBA" +
+                       (imageTestError.empty() ? std::string() : ": " + imageTestError));
+
+    auto invalidOcrLanguage = Vektorix::TesseractEngine::recognize({}, "eng;invalid");
+    check(!invalidOcrLanguage.success &&
+          invalidOcrLanguage.errorMessage.find("tidak valid") != std::string::npos,
+          "OCR rejects invalid language identifiers");
+    try {
+        if (Vektorix::TesseractEngine::executablePath().empty()) {
+            const auto unavailableOcr = Vektorix::TesseractEngine::recognize(L"missing-image.png");
+            check(!unavailableOcr.success &&
+                  unavailableOcr.errorMessage.find("Tesseract tidak ditemukan") != std::string::npos,
+                  "OCR reports a missing local Tesseract installation");
+        }
+    } catch (const std::exception& error) {
+        check(false, std::string("Tesseract availability check: ") + error.what());
+    }
+    if (const char* ocrTestImage = std::getenv("VEKTORIX_OCR_TEST_IMAGE")) {
+        const auto actualOcr = Vektorix::TesseractEngine::recognize(
+            std::filesystem::path(ocrTestImage));
+        check(actualOcr.success && !actualOcr.text.empty(),
+              "Tesseract engine recognizes the configured local image" +
+                  (actualOcr.errorMessage.empty() ? std::string() : ": " + actualOcr.errorMessage));
+    }
+    check(Vektorix::MathTextNormalizer::normalize("\\frac{x^2+1}{x^3-3x}") ==
+              "(x^2+1)/(x^3-3x)",
+          "OCR LaTeX fractions normalize to parser input");
+    check(Vektorix::MathTextNormalizer::normalize("(-1)^{k+1}") == "(-1)^(k+1)",
+          "OCR braced exponents normalize");
+    check(Vektorix::MathTextNormalizer::normalize("x⁻²") == "x^-2",
+          "OCR negative superscript normalizes");
+    check(Vektorix::MathTextNormalizer::normalize("sin³ x cos² x") ==
+              "sin(x)^3 cos(x)^2",
+          "OCR superscript function powers normalize");
+    check(Vektorix::MathTextNormalizer::normalize("1 + 1/2!") == "1 + 1/fact(2)",
+          "OCR factorial notation normalizes");
+    Vektorix::Solver normalizerSolver;
+    auto normalizedValue = normalizerSolver.evaluate(Vektorix::Parser::parse(
+        Vektorix::MathTextNormalizer::normalize("1 + 1/2!")));
+    check(normalizedValue.success && normalizedValue.finalValue == 1.5,
+          "normalized OCR expression evaluates");
+
+    const auto detectedProblems = Vektorix::ProblemDetector::splitNumberedProblems(
+        "1. Limit lim x->0\n   sin(x)/x\n2) det(A)\ncontinuation");
+    check(detectedProblems.size() == 2 && detectedProblems[0].number == 1 &&
+          detectedProblems[0].text.find("sin(x)/x") != std::string::npos &&
+          Vektorix::ProblemDetector::classify(detectedProblems[0].text) == "limit" &&
+          Vektorix::ProblemDetector::classify(detectedProblems[1].text) == "determinant",
+          "OCR numbered problems split and classify");
+    check(Vektorix::ProblemDetector::classify("Integral dx of (x^2+1)/(x^3-3*x)") ==
+              "integral_indefinite", "OCR classifies indefinite integrals");
+    const std::string definiteIntegralKind =
+        Vektorix::ProblemDetector::classify("Integral from 0 to pi/2");
+    check(definiteIntegralKind == "integral",
+          "OCR classifies definite integrals: " + definiteIntegralKind);
+    check(Vektorix::ProblemDetector::classify("Integral from 0 to infinity") ==
+              "improper_integral", "OCR classifies improper integrals");
+    check(Vektorix::ProblemDetector::classify("d^2y/dx^2+4dy/dx=exp(-2x)") ==
+              "differential_equation", "OCR prioritizes second-order ODE classification");
+    check(Vektorix::ProblemDetector::classify("sum n=1 to 1000 n^3") == "finite_series",
+          "OCR classifies finite sums");
+    check(Vektorix::ProblemDetector::classify("sum k=1 to infinity 1/k^2") == "series",
+          "OCR classifies infinite series");
+    check(Vektorix::ProblemDetector::classify("1+1/2!+...+1/20!") == "factorial_sum",
+          "OCR classifies factorial sums");
+    check(Vektorix::ProblemDetector::classify("Solve for x: x^5-3*x^3+2*x-1=0") == "root",
+          "OCR classifies root problems");
+    check(Vektorix::ProblemDetector::classify("(3-2i)(1+i)^4") == "complex",
+          "OCR classifies complex expressions");
+    check(Vektorix::ProblemDetector::classify("Photon energy, wavelength 532 nm") == "photon_energy",
+          "OCR classifies photon energy");
+
+    auto limit = Vektorix::LimitEngine::evaluate("sin(x)/x", 0.0, normalizerSolver);
+    check(limit.success && std::abs(limit.finalValue - 1.0) < 1e-6,
+          "two-sided numerical limit");
+    auto worksheetLimit = Vektorix::LimitEngine::evaluate(
+        "(sin(5*x)-5*x*cos(2*x))/x^3", 0.0, normalizerSolver, 1e-5);
+    check(worksheetLimit.success && std::abs(worksheetLimit.finalValue + 65.0 / 6.0) < 1e-4,
+          "worksheet limit with cancellation");
+    auto divergentLimit = Vektorix::LimitEngine::evaluate("1/x", 0.0, normalizerSolver);
+    check(!divergentLimit.success, "two-sided limit rejects unequal one-sided limits");
+
+    auto improperIntegral = Vektorix::ImproperIntegralEngine::integrateToInfinity(
+        "x^2*exp(-x)", 0.0, normalizerSolver, 1e-7);
+    check(improperIntegral.success && std::abs(improperIntegral.finalValue - 2.0) < 1e-5,
+          "improper integral converges for x^2 exp(-x)");
+    normalizerSolver.constants["a"] = 2.0;
+    auto worksheetImproperIntegral = Vektorix::ImproperIntegralEngine::integrateToInfinity(
+        "x^2*exp(-a*x)", 0.0, normalizerSolver, 1e-7);
+    check(worksheetImproperIntegral.success &&
+          std::abs(worksheetImproperIntegral.finalValue - 0.25) < 1e-5,
+          "worksheet improper integral accepts a positive parameter");
+    auto infiniteSeries = Vektorix::InfiniteSeriesEngine::sum(
+        Vektorix::Parser::parse("(-1)^(k+1)/(k*(2*k+1))"), "k", 1,
+        normalizerSolver, 1e-10);
+    check(infiniteSeries.success &&
+          std::abs(infiniteSeries.finalValue - (std::log(2.0) - 2.0 * (1.0 - std::acos(-1.0) / 4.0))) < 1e-8,
+          "infinite alternating series converges");
+
+    auto worksheetIntegral = Vektorix::CalculusEngine::definiteIntegral(
+        "sin(x)^3*cos(x)^2", 0.0, std::acos(-1.0) / 2.0, normalizerSolver);
+    check(worksheetIntegral.success && std::abs(worksheetIntegral.finalValue - 2.0 / 15.0) < 1e-9,
+          "worksheet definite trigonometric integral");
+    auto worksheetDerivative = Vektorix::CalculusEngine::derivativeAt(
+        "x^2*exp(3*x)*sin(2*x)", 0.0, normalizerSolver);
+    check(worksheetDerivative.success && std::abs(worksheetDerivative.finalValue) < 1e-8,
+          "worksheet derivative");
+    auto scientificResult = normalizerSolver.evaluate(Vektorix::Parser::parse(
+        "9.87654321e-12*3.21098765e8/2.34567891e-6"));
+    check(scientificResult.success &&
+          std::abs(scientificResult.finalValue -
+                   (9.87654321e-12 * 3.21098765e8 / 2.34567891e-6)) < 1e-10,
+          "worksheet scientific-notation expression");
+    auto factorialSeries = Vektorix::SequenceEngine::evaluateSigma(
+        Vektorix::Parser::parse("1/fact(n)"), "n", 0, 20, normalizerSolver);
+    check(std::abs(1.0 / factorialSeries - std::exp(-1.0)) < 1e-12,
+          "worksheet factorial sum");
+
+    const auto complexResult = Vektorix::ComplexExpressionEngine::evaluate(
+        "(3-2i)(1+i)^4+(4+5i)/(2-i)");
+    const std::complex<double> expectedComplex =
+        std::complex<double>(3.0, -2.0) * std::pow(std::complex<double>(1.0, 1.0), 4) +
+        std::complex<double>(4.0, 5.0) / std::complex<double>(2.0, -1.0);
+    check(complexResult.success && std::abs(complexResult.value - expectedComplex) < 1e-12,
+          "worksheet complex expression");
+    const auto photonEnergy = Vektorix::PhotonEnergyEngine::energyInElectronVolts(532.0);
+    check(photonEnergy.success &&
+          std::abs(photonEnergy.finalValue -
+                   (6.62607015e-34 * 2.99792458e8 / (532e-9 * 1.602176634e-19))) < 1e-12,
+          "worksheet photon energy conversion");
+
+    auto antiderivative = Vektorix::SymbolicIntegrator::integrate("x^2+3*x+cos(2*x)");
+    auto antiderivativeDerivative = antiderivative.success
+        ? Vektorix::CalculusEngine::derivativeAt(antiderivative.expression, 1.5, normalizerSolver)
+        : Vektorix::SolveResult{};
+    auto integrandAtPoint = normalizerSolver.evaluate(Vektorix::Parser::parse("x^2+3*x+cos(2*x)"),
+                                                       false, {{"x", 1.5}});
+    check(antiderivative.success && antiderivativeDerivative.success && integrandAtPoint.success &&
+          std::abs(antiderivativeDerivative.finalValue - integrandAtPoint.finalValue) < 1e-6,
+          "symbolic antiderivative differentiates to its integrand");
+    check(!Vektorix::SymbolicIntegrator::integrate("sqrt(x)").success,
+          "symbolic integrator reports unsupported forms");
+    auto rationalAntiderivative =
+        Vektorix::SymbolicIntegrator::integrate("(x^2+1)/(x^3-3*x)");
+    auto rationalDerivative = rationalAntiderivative.success
+        ? Vektorix::CalculusEngine::derivativeAt(rationalAntiderivative.expression, 2.0,
+                                                 normalizerSolver)
+        : Vektorix::SolveResult{};
+    auto rationalIntegrand = normalizerSolver.evaluate(
+        Vektorix::Parser::parse("(x^2+1)/(x^3-3*x)"), false, {{"x", 2.0}});
+    check(rationalAntiderivative.success && rationalDerivative.success && rationalIntegrand.success &&
+          std::abs(rationalDerivative.finalValue - rationalIntegrand.finalValue) < 1e-6,
+          "partial fractions integrate the worksheet rational function");
+
+    auto ode = Vektorix::ConstantCoefficientODEEngine::solveSecondOrderExponential(
+        4.0, 5.0, 1.0, -2.0, 1.0, 0.0);
+    auto odeAst = ode.success ? Vektorix::Parser::parse(ode.expression) : nullptr;
+    auto odeAtZero = odeAst ? normalizerSolver.evaluate(odeAst, false, {{"x", 0.0}}) :
+                              Vektorix::SolveResult{};
+    auto odeAtSmall = odeAst ? normalizerSolver.evaluate(odeAst, false, {{"x", 0.25}}) :
+                               Vektorix::SolveResult{};
+    const double odeH = 1e-4;
+    auto odePlus = odeAst ? normalizerSolver.evaluate(odeAst, false, {{"x", 0.25 + odeH}}) :
+                            Vektorix::SolveResult{};
+    auto odeMinus = odeAst ? normalizerSolver.evaluate(odeAst, false, {{"x", 0.25 - odeH}}) :
+                             Vektorix::SolveResult{};
+    const double odeSecondDerivative = (odePlus.finalValue - 2.0 * odeAtSmall.finalValue +
+                                        odeMinus.finalValue) / (odeH * odeH);
+    check(ode.success && odeAtZero.success && std::abs(odeAtZero.finalValue - 1.0) < 1e-10 &&
+          std::abs(odeSecondDerivative + 4.0 * (odePlus.finalValue - odeMinus.finalValue) /
+                    (2.0 * odeH) + 5.0 * odeAtSmall.finalValue - std::exp(-0.5)) < 1e-5,
+          "closed-form ODE solution satisfies initial value and equation");
+
+    checkValue("2 + 3 * 4", 14.0);
+    checkValue("2^3^2", 512.0);
+    checkValue("-2^2", -4.0);
+    checkValue("2(3 + 4)", 14.0);
+    checkValue("2pi", 2.0 * 3.14159265358979323846);
+    checkValue("1e3 + 2", 1002.0);
+    checkValue("sin(90)", 1.0, true);
+    checkValue("exp(1)", std::exp(1.0));
+    checkValue("5!", 120.0);
+    checkValue("-3!", -6.0);
+    checkValue("3!^2", 36.0);
+    checkValue("50%", 0.5);
+    checkValue("200 * 10%", 20.0);
+    checkValue("10 % 3", 1.0);
+    checkValue("sinh(0)", 0.0);
+    checkValue("cosh(0)", 1.0);
+    checkValue("tanh(0)", 0.0);
+    checkValue("asinh(0)", 0.0);
+    checkValue("floor(1.8) + ceil(1.2) + round(1.5)", 5.0);
+
+    Vektorix::Solver solver;
+    auto xSquared = Vektorix::Parser::parse("x^2");
+    auto atFour = solver.evaluate(xSquared, false, {{"x", 4.0}});
+    check(atFour.success && atFour.finalValue == 16.0, "variable binding evaluates x");
+    check(!solver.evaluate(xSquared, false, {{"x", std::numeric_limits<double>::infinity()}}).success,
+          "non-finite variable binding is rejected");
+
+    checkRejected("1..2");
+    checkRejected("1e+");
+    checkRejected("(1 + 2");
+    checkRejected("unknown");
+    checkRejected("1 / 0");
+    checkRejected("sqrt(-1)");
+    checkRejected("asin(2)");
+    checkRejected("atanh(1)");
+    checkRejected("acosh(0)");
+    checkRejected("10 % 0");
+    checkRejected("10^10000");
+    checkRejected("(-2)^0.5");
+
+    auto derivative = Vektorix::CalculusEngine::derivativeAt("x^3 - 3*x + 2", 2.0, solver);
+    check(derivative.success && std::abs(derivative.finalValue - 9.0) < 1e-6,
+          "five-point derivative");
+    auto integral = Vektorix::CalculusEngine::definiteIntegral("x^2", 0.0, 3.0, solver);
+    check(integral.success && std::abs(integral.finalValue - 9.0) < 1e-9,
+          "Simpson definite integral");
+    checkValue("cbrt(-27)", -3.0);
+    checkValue("64^(1/3)", 4.0);
+    checkValue("root(3, 27)", 3.0);
+    checkValue("root(4, 16)", 2.0);
+    checkValue("sqrt(16)", 4.0);
+    checkValue("9/3", 3.0);
+    checkRejected("sqrt(?)");
+    checkRejected("root(0, 16)");
+    checkRejected("root(2, -16)");
+    checkRejected("root(2147483648, -1)");
+    Vektorix::SolveResult typedCalculus;
+    check(Vektorix::CalculusInputEngine::tryEvaluate(
+              "limit(sin(x)/x, x, 0)", solver, false, typedCalculus) &&
+          typedCalculus.success && std::abs(typedCalculus.finalValue - 1.0) < 1e-6,
+          "typed limit expression");
+    check(Vektorix::CalculusInputEngine::tryEvaluate(
+              "derivative(x^2, x, 3)", solver, false, typedCalculus) &&
+          typedCalculus.success && std::abs(typedCalculus.finalValue - 6.0) < 1e-6,
+          "typed derivative expression");
+    check(Vektorix::CalculusInputEngine::tryEvaluate(
+              "integral(x^2, x, 0, 3)", solver, false, typedCalculus) &&
+          typedCalculus.success && std::abs(typedCalculus.finalValue - 9.0) < 1e-9,
+          "typed integral expression");
+    check(Vektorix::CalculusInputEngine::tryEvaluate(
+              "sum(k^2, k, 1, 3)", solver, false, typedCalculus) &&
+          typedCalculus.success && typedCalculus.finalValue == 14.0,
+          "typed sigma expression");
+    check(Vektorix::CalculusInputEngine::tryEvaluate(
+              "sum(k, k, 1.5, 3)", solver, false, typedCalculus) &&
+          !typedCalculus.success,
+          "typed sigma rejects fractional bounds");
+    check(Vektorix::CalculusInputEngine::tryEvaluate(
+              "product(k, k, 1, 3)", solver, false, typedCalculus) &&
+          typedCalculus.success && typedCalculus.finalValue == 6.0,
+          "typed product expression");
+    check(Vektorix::CalculusInputEngine::tryEvaluate(
+              "product(k, k, 1, 2147483648)", solver, false, typedCalculus) &&
+          !typedCalculus.success,
+          "typed product rejects out-of-range bounds");
+    check(!Vektorix::SymbolicIntegrator::integrate("root(3, x)*x").success,
+          "symbolic integrator does not treat variable roots as constants");
+    check(Vektorix::CalculusInputEngine::tryEvaluate(
+              "limit(sin(x)/x, y, 0)", solver, false, typedCalculus) &&
+          !typedCalculus.success,
+          "typed calculus rejects unsupported variables");
+    auto table = Vektorix::FunctionTable::generate(Vektorix::Parser::parse("x^2"), -2.0, 1.0, 5, solver);
+    check(table.size() == 5 && table[0].success && table[0].x == -2.0 &&
+          table[0].value == 4.0 && table[4].x == 2.0 && table[4].value == 4.0,
+          "function table rows and values");
+    auto partialTable = Vektorix::FunctionTable::generate(Vektorix::Parser::parse("1/x"), -1.0, 1.0, 3, solver);
+    check(partialTable[1].success == false && partialTable[0].success && partialTable[2].success,
+          "function table reports domain errors per row");
+
+    // Validasi Fisika & Elektro
+    checkValue("qe", 1.602176634e-19);
+    checkValue("h", 6.62607015e-34);
+    checkValue("kb", 1.380649e-23);
+    checkValue("me", 9.1093837015e-31);
+
+    // Phasor test: (3 + 4j) magnitude is 5, phase is ~53.13 deg
+    Vektorix::ComplexPhasor z1(3.0, 4.0);
+    check(std::abs(z1.magnitude() - 5.0) < 1e-9, "phasor magnitude");
+    check(std::abs(z1.phaseDeg() - 53.13010235) < 1e-4, "phasor phase");
+
+    // Parallel impedance: (10 || 10) = 5
+    Vektorix::ComplexPhasor zRes1(10.0, 0.0);
+    Vektorix::ComplexPhasor zRes2(10.0, 0.0);
+    auto zPar = Vektorix::ComplexPhasor::parallel(zRes1, zRes2);
+    check(std::abs(zPar.real() - 5.0) < 1e-9, "parallel impedance");
+
+    // RLC Resonance: L = 10mH (0.01 H), C = 100uF (0.0001 F) -> f0 = 1 / (2*pi*sqrt(1e-6)) = 1000 / (2*pi) ~= 159.1549 Hz
+    auto rlc = Vektorix::ElectricalEngine::rlcResonance(10.0, 0.01, 0.0001);
+    check(std::abs(rlc.f0 - 159.154943) < 1e-4, "RLC resonance frequency");
+
+    // AC Power test: 220V, 5A, phase difference 30 deg -> S = 1100 VA, P = 1100 * cos(30) = 952.6279 W
+    auto power = Vektorix::ElectricalEngine::calculateACPower(220.0, 5.0, 30.0);
+    check(std::abs(power.apparentPower - 1100.0) < 1e-6, "AC Apparent power");
+    check(std::abs(power.realPower - 952.627944) < 1e-4, "AC Real power");
+    check(std::abs(power.powerFactor - 0.866025) < 1e-4, "AC Power factor");
+
+    // Engineering notation test
+    check(Vektorix::ElectricalEngine::toEngineeringString(0.0000047, "F") == "4.700 uF", "engineering notation uF");
+    check(Vektorix::ElectricalEngine::toEngineeringString(15000.0, "Ohm") == "15.000 kOhm", "engineering notation kOhm");
+
+    // Validasi Qalculate & Embedded Engine
+    // 1. Parser Hexadecimal & Binary
+    checkValue("0x10 + 5", 21.0);
+    checkValue("0b1010 + 0b0101", 15.0);
+    checkValue("0o17", 15.0);
+    checkValue("0xFF", 255.0);
+
+    // 2. Bitwise Registers
+    using WS = Vektorix::EmbeddedBitwiseEngine::WordSize;
+    uint64_t reg = 0xAA; // 10101010
+    check(Vektorix::EmbeddedBitwiseEngine::toHexString(reg, WS::U8) == "0xAA", "hex format U8");
+    check(Vektorix::EmbeddedBitwiseEngine::setBit(reg, 0, WS::U8) == 0xAB, "set bit 0");
+    check(Vektorix::EmbeddedBitwiseEngine::clearBit(reg, 1, WS::U8) == 0xA8, "clear bit 1");
+    check(Vektorix::EmbeddedBitwiseEngine::shiftLeft(0x80, 1, WS::U8) == 0,
+          "left shift is masked to word size");
+    check(Vektorix::EmbeddedBitwiseEngine::shiftRight(0x80, 7, WS::U8) == 1,
+          "right shift within word size");
+    check(Vektorix::EmbeddedBitwiseEngine::toggleBit(0, 63, WS::U64) == (1ULL << 63),
+          "toggle highest U64 bit");
+    checkOutOfRange([] { Vektorix::EmbeddedBitwiseEngine::shiftLeft(1, -1, WS::U8); },
+                    "negative left shift is rejected");
+    checkOutOfRange([] { Vektorix::EmbeddedBitwiseEngine::shiftRight(1, 8, WS::U8); },
+                    "shift by word width is rejected");
+    checkOutOfRange([] { Vektorix::EmbeddedBitwiseEngine::shiftLeft(1, 64, WS::U64); },
+                    "U64 shift by 64 is rejected");
+    checkOutOfRange([] { Vektorix::EmbeddedBitwiseEngine::shiftRight(1, -1, WS::U64); },
+                    "negative right shift is rejected");
+    checkOutOfRange([] { Vektorix::EmbeddedBitwiseEngine::setBit(0, -1, WS::U8); },
+                    "negative bit position is rejected");
+    checkOutOfRange([] { Vektorix::EmbeddedBitwiseEngine::clearBit(0, 8, WS::U8); },
+                    "bit position at word width is rejected");
+    checkOutOfRange([] { Vektorix::EmbeddedBitwiseEngine::toggleBit(0, 64, WS::U64); },
+                    "U64 bit position 64 is rejected");
+
+    // 3. Dimensional Unit Conversion
+    double resConvert = 0.0;
+    check(Vektorix::UnitConversionEngine::convert(47.0, "uF", "pF", resConvert) && std::abs(resConvert - 47000000.0) < 1e-3, "convert uF to pF");
+    check(Vektorix::UnitConversionEngine::convert(1.5, "kOhm", "Ohm", resConvert) && std::abs(resConvert - 1500.0) < 1e-3, "convert kOhm to Ohm");
+    check(Vektorix::UnitConversionEngine::convert(2500.0, "mV", "V", resConvert) && std::abs(resConvert - 2.5) < 1e-6, "convert mV to V");
+    check(Vektorix::UnitConversionEngine::convert(180.0, "deg", "rad", resConvert) &&
+          std::abs(resConvert - std::acos(-1.0)) < 1e-12, "convert degrees to radians");
+    check(Vektorix::UnitConversionEngine::convert(100.0, "rad", "Gy", resConvert) &&
+          std::abs(resConvert - 1.0) < 1e-12, "resolve duplicate rad symbols by dimension");
+    check(Vektorix::UnitConversionEngine::convert(12.0, "in", "cm", resConvert) &&
+          std::abs(resConvert - 30.48) < 1e-12, "convert inches to centimeters");
+    check(Vektorix::UnitConversionEngine::convert(1.0, "kWh", "J", resConvert) &&
+          std::abs(resConvert - 3.6e6) < 1e-6, "convert kilowatt-hours to joules");
+    check(Vektorix::UnitConversionEngine::convert(0.0, "degC", "degF", resConvert) &&
+          std::abs(resConvert - 32.0) < 1e-10, "convert Celsius to Fahrenheit");
+    check(Vektorix::UnitConversionEngine::convert(32.0, "degF", "degC", resConvert) &&
+          std::abs(resConvert) < 1e-10, "convert Fahrenheit to Celsius");
+    check(Vektorix::UnitConversionEngine::convert(1.0, "KiB", "B", resConvert) &&
+          std::abs(resConvert - 1024.0) < 1e-12, "convert kibibytes to bytes");
+    check(Vektorix::UnitConversionEngine::convert(1.0, "Ci", "Bq", resConvert) &&
+          std::abs(resConvert - 3.7e10) < 1e-3, "convert curies to becquerels");
+    check(Vektorix::UnitConversionEngine::convert(100.0, "percent", "ratio", resConvert) &&
+          std::abs(resConvert - 1.0) < 1e-12, "convert percent to ratio");
+    check(Vektorix::UnitConversionEngine::convert(72.0, "pt", "in", resConvert) &&
+          std::abs(resConvert - 1.0) < 1e-12, "convert typography points to inches");
+    check(!Vektorix::UnitConversionEngine::convert(10.0, "V", "Ohm", resConvert), "reject mismatched unit dimensions");
+
+    // 4. Timer & ADC MCU
+    // 72MHz / ((71 + 1) * (999 + 1)) = 72e6 / 72000 = 1000 Hz
+    double pwmFreq = Vektorix::EmbeddedCalculators::timerFrequency(72000000.0, 71, 999);
+    check(std::abs(pwmFreq - 1000.0) < 1e-4, "MCU timer PWM frequency calculation");
+    // 12-bit ADC at 3.3V, val 2048 -> ~1.65V
+    double adcVolt = Vektorix::EmbeddedCalculators::adcToVoltage(2048, 12, 3.3);
+    check(std::abs(adcVolt - 1.6504) < 1e-2, "12-bit ADC voltage reading");
+
+    // 5. Validasi Fitur Lanjutan: Faktorial, Matriks 3x3 (Soal 6 & 7), Sigma (Soal 5), dan Root Finder (Soal 9)
+    // A. Faktorial fact(5) = 120
+    checkValue("fact(5)", 120.0);
+    check(Vektorix::SequenceEngine::factorial(6) == 720.0, "SequenceEngine::factorial(6)");
+    bool factorialNegativeRejected = false;
+    try {
+        (void)Vektorix::SequenceEngine::factorial(-1);
+    } catch (const std::invalid_argument&) {
+        factorialNegativeRejected = true;
+    }
+    check(factorialNegativeRejected, "SequenceEngine rejects negative factorial");
+    bool factorialOverflowRejected = false;
+    try {
+        (void)Vektorix::SequenceEngine::factorial(171);
+    } catch (const std::out_of_range&) {
+        factorialOverflowRejected = true;
+    }
+    check(factorialOverflowRejected, "SequenceEngine rejects factorial overflow");
+
+    // B. Matriks Soal No. 6:
+    // A = [[2, -1, 3], [0, 4, -2], [1, 5, 1]] -> det(A) = 2*(4*1 - (-2)*5) - (-1)*(0*1 - (-2)*1) + 3*(0*5 - 4*1) = 2*(14) + 1*(2) + 3*(-4) = 28 + 2 - 12 = 18
+    Eigen::Matrix3d matSoal6;
+    matSoal6 << 2, -1,  3,
+                0,  4, -2,
+                1,  5,  1;
+    double det6 = Vektorix::MatrixEngine::computeDeterminant3x3(matSoal6);
+    check(std::abs(det6 - 18.0) < 1e-9, "Soal 6: det(Matrix3x3) == 18");
+
+    // C. Matriks Soal No. 7: Invers A dan A^(-1)*B
+    Eigen::Matrix3d matA, matB, invA;
+    matA << 1,  2, -1,
+            0,  3,  4,
+            2, -2,  5;
+    matB << 3, -1,  2,
+            1,  0, -2,
+            4,  1,  3;
+    std::string invErr;
+    check(Vektorix::MatrixEngine::invertMatrix3x3(matA, invA, invErr), "Soal 7: Matrix A is invertible");
+    Eigen::Matrix3d prod = Vektorix::MatrixEngine::multiply3x3(invA, matB);
+    // Verifikasi bahwa A * prod == B
+    Eigen::Matrix3d checkB = matA * prod;
+    check((checkB - matB).norm() < 1e-9, "Soal 7: A * (A^-1 * B) == B");
+
+    // D. Deret Sigma Soal No. 5: sum(n=1 to 1000) n^3 = (1000 * 1001 / 2)^2 = 500500^2 = 250500250000
+    auto nCubed = Vektorix::Parser::parse("n^3");
+    double sigma5 = Vektorix::SequenceEngine::evaluateSigma(nCubed, "n", 1, 1000, solver);
+    check(std::abs(sigma5 - 250500250000.0) < 1.0, "Soal 5: Sigma sum(n=1 to 1000) n^3 == 250500250000");
+
+    // E. Root Finder Soal No. 9: x^5 - 3x^3 + 2x - 1 = 0
+    auto poly9 = Vektorix::Parser::parse("x^5 - 3*x^3 + 2*x - 1");
+    auto rootRes = Vektorix::RootSolverEngine::findRoot(poly9, 1.0, 2.0, solver, false, 1e-12);
+    check(rootRes.success, "Soal 9: Root finder converges");
+    // Cek f(root) ~ 0
+    auto checkF = solver.evaluate(poly9, false, {{"x", rootRes.root}});
+    check(checkF.success && std::abs(checkF.finalValue) < 1e-10, "Soal 9: Root evaluates to zero");
+
+    if (failures != 0) {
+        std::cerr << failures << " test(s) failed\n";
+        return EXIT_FAILURE;
+    }
+    std::cout << "All core tests passed\n";
+    return EXIT_SUCCESS;
+}

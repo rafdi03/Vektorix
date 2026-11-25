@@ -1,0 +1,14 @@
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/CMakeFiles/imgui_lib.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/CMakeFiles/Vektorix.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/CMakeFiles/VektorixCoreTests.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/CMakeFiles/test.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/CMakeFiles/edit_cache.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/CMakeFiles/rebuild_cache.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/_deps/glfw-build/CMakeFiles/test.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/_deps/glfw-build/CMakeFiles/edit_cache.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/_deps/glfw-build/CMakeFiles/rebuild_cache.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/_deps/glfw-build/src/CMakeFiles/glfw.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/_deps/glfw-build/src/CMakeFiles/update_mappings.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/_deps/glfw-build/src/CMakeFiles/test.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/_deps/glfw-build/src/CMakeFiles/edit_cache.dir
+C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/_deps/glfw-build/src/CMakeFiles/rebuild_cache.dir

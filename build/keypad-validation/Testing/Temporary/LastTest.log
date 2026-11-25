@@ -1,0 +1,19 @@
+Start testing: Nov 23 23:37 SE Asia Standard Time
+----------------------------------------------------------
+1/1 Testing: VektorixCoreTests
+1/1 Test: VektorixCoreTests
+Command: "C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation/VektorixCoreTests.exe"
+Directory: C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/keypad-validation
+"VektorixCoreTests" start time: Nov 23 23:37 SE Asia Standard Time
+Output:
+----------------------------------------------------------
+All core tests passed
+<end of output>
+Test time =   1.80 sec
+----------------------------------------------------------
+Test Passed.
+"VektorixCoreTests" end time: Nov 23 23:37 SE Asia Standard Time
+"VektorixCoreTests" time elapsed: 00:00:01
+----------------------------------------------------------
+
+End testing: Nov 23 23:37 SE Asia Standard Time

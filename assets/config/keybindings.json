@@ -1,0 +1,9 @@
+insert_sqrt 563 0 1 0
+insert_sin 562 0 1 0
+insert_cos 568 0 1 0
+insert_tan 550 0 1 0
+insert_pi 561 0 1 0
+insert_pow 542 0 1 0
+evaluate 525 0 0 0
+clear 523 1 0 0
+toggle_keypad 556 1 0 0

@@ -1,0 +1,9 @@
+{
+	"InstallScripts" : 
+	[
+		"C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/cmake_install.cmake",
+		"C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/_deps/glfw-build/cmake_install.cmake",
+		"C:/Users/Rafdi/OneDrive/Dokumen/Learn_C/Calculator_tech/build/_deps/glfw-build/src/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
