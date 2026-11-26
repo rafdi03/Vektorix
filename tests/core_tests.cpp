@@ -899,6 +899,33 @@ int main() {
               "registry: 69+ calculators after phase 12");
     }
 
+    // Fase 13: boost ESR loss dan differential pair impedance.
+    {
+        using namespace Vektorix::ElectricalCalc;
+
+        // D = 1 - 5/12 = 0.5833; I_rms = 1 * sqrt(0.5833/0.4167) = 1.1832 A
+        // P = 1.1832^2 * 0.05 = 0.0700 W
+        auto boostEsr = boostCapRmsLoss(5.0, 12.0, 1.0, 50.0);
+        check(boostEsr.success && std::abs(boostEsr.value - 0.0700) < 0.001,
+              "boost esr: 0.0700 W");
+        check(boostEsr.note.find("I_rms") != std::string::npos,
+              "boost esr: I_rms note");
+        check(!boostCapRmsLoss(12.0, 5.0, 1.0, 50.0).success,
+              "boost esr: reject Vout <= Vin");
+
+        // Z_diff = 2 * 50 * (1 - 0.48 * exp(-0.96 * 1)) = 81.62
+        auto diff = diffPairImpedance(50.0, 0.2, 0.2);
+        check(diff.success && std::abs(diff.value - 81.62) < 0.1,
+              "diff pair: 81.62 Ohm");
+        check(diff.note.find("90 Ohm") != std::string::npos,
+              "diff pair: target note");
+        check(!diffPairImpedance(50.0, 0.0, 0.2).success,
+              "diff pair: reject zero spacing");
+
+        check(calculatorSpecs().size() >= 71,
+              "registry: 71+ calculators after phase 13");
+    }
+
     // Validasi Qalculate & Embedded Engine
     // 1. Parser Hexadecimal & Binary
     checkValue("0x10 + 5", 21.0);

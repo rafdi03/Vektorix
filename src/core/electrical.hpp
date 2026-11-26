@@ -1059,6 +1059,41 @@ inline CalcResult buckCapRmsLoss(double iRipple, double esrMilliOhm) {
     return res;
 }
 
+// Boost cap ESR loss: I_rms = I_out * sqrt(D/(1-D)), D = 1 - Vin/Vout.
+inline CalcResult boostCapRmsLoss(double vin, double vout, double iout,
+                                  double esrMilliOhm) {
+    if (vin <= 0.0 || vout <= 0.0 || iout <= 0.0 || esrMilliOhm < 0.0)
+        return makeError("Input tidak valid");
+    if (vout <= vin) return makeError("Vout harus lebih besar dari Vin (boost)");
+    const double duty = 1.0 - vin / vout;
+    const double iRms = iout * std::sqrt(duty / (1.0 - duty));
+    const double esrOhm = esrMilliOhm / 1000.0;
+    const double pLoss = iRms * iRms * esrOhm;
+    CalcResult res = makeResult(pLoss, "W",
+                                "I_rms = I_out x sqrt(D/(1-D)), P_ESR = I_rms^2 x ESR");
+    res.note = "I_rms = " + fmtNumber(iRms, 6) + " A. Duty = " +
+               fmtNumber(duty * 100.0, 6) + "%.\n" +
+               "Boost butuh kapasitor Low-ESR dengan rating ripple current tinggi.";
+    return res;
+}
+
+// Differential pair impedance: Z_diff = 2 x Z0 x (1 - 0.48 x exp(-0.96 x s/h)).
+inline CalcResult diffPairImpedance(double z0, double spacingMm,
+                                    double dielectricHeightMm) {
+    if (z0 <= 0.0 || spacingMm <= 0.0 || dielectricHeightMm <= 0.0)
+        return makeError("Input harus lebih besar dari 0");
+    const double sMils = spacingMm * 39.3701;
+    const double hMils = dielectricHeightMm * 39.3701;
+    const double couplingFactor = 0.48 * std::exp(-0.96 * (sMils / hMils));
+    const double zdiff = 2.0 * z0 * (1.0 - couplingFactor);
+    CalcResult res = makeResult(zdiff, "Ohm",
+                                "Z_diff = 2 x Z0 x (1 - 0.48 x e^(-0.96 x s/h))");
+    res.note = "Target umum: 90 Ohm (USB), 100 Ohm (Ethernet/CAN).\n" +
+               std::string("Spacing (s) = ") + fmtNumber(spacingMm, 6) + " mm, h = " +
+               fmtNumber(dielectricHeightMm, 6) + " mm.";
+    return res;
+}
+
 // --- Registry untuk UI ----------------------------------------------------
 
 // EMA (firmware): alpha = dt / (RC + dt).
@@ -1399,6 +1434,11 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {0.2, 0.2, 0.035, 4.4}, false,
          [](const double* in, CircuitType, double) {
              return traceLC(in[0], in[1], in[2], in[3]); }},
+        {"PCB Design", "Differential Pair Impedance", 3,
+         {"Z0 (Ohm)", "Spacing (mm)", "Height (mm)", ""},
+         {50.0, 0.2, 0.2, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return diffPairImpedance(in[0], in[1], in[2]); }},
 
         {"Thermal", "Junction Temperature (Tj)", 4,
          {"Ta (degC)", "Disipasi P (W)", "Rth_JA (degC/W)", "Tj_max (degC)"},
@@ -1451,6 +1491,11 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {0.5, 50.0, 0.0, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return buckCapRmsLoss(in[0], in[1]); }},
+        {"Power Elektronika", "Boost Cap ESR Loss", 4,
+         {"Vin (V)", "Vout (V)", "Iout (A)", "ESR (mOhm)"},
+         {5.0, 12.0, 1.0, 50.0}, false,
+         [](const double* in, CircuitType, double) {
+             return boostCapRmsLoss(in[0], in[1], in[2], in[3]); }},
 
         {"Control System", "Tuning PID (Ziegler-Nichols)", 2,
          {"Ku", "Tu (detik)", "", ""},
