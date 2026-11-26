@@ -522,8 +522,9 @@ int main() {
     }
     keyMapper.loadFromFile((assetsDir / "keybindings.json").string());
 
-    char inputBuf[1024] = ""; 
+    char inputBuf[1024] = "";
     int cursorPos = (int)std::strlen(inputBuf);
+    static std::vector<std::pair<std::string, std::string>> calcMainHistory;
 
     char yFuncs[3][256] = { "sin(2 * x) * exp(-0.12 * x^2)", "0.2 * x^2 - 2", "cos(x)" };
     bool yEnabled[3] = {true, true, false};
@@ -1056,6 +1057,19 @@ int main() {
             } else {
                 ImGui::TextDisabled("Masukkan ekspresi matematika untuk mulai menghitung.");
             }
+            if (!calcMainHistory.empty() && ImGui::CollapsingHeader("Riwayat Perhitungan")) {
+                for (auto it = calcMainHistory.rbegin(); it != calcMainHistory.rend(); ++it) {
+                    ImGui::Text("%s", it->first.c_str());
+                    ImGui::SameLine();
+                    ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.5f, 1.0f), "= %s", it->second.c_str());
+                    ImGui::SameLine();
+                    if (ImGui::SmallButton(("Muat##" + it->first).c_str())) {
+                        std::strncpy(inputBuf, it->first.c_str(), sizeof(inputBuf) - 1);
+                        inputBuf[sizeof(inputBuf) - 1] = '\0';
+                        cursorPos = (int)std::strlen(inputBuf);
+                    }
+                }
+            }
             ImGui::EndChild();
             horizontalSplitter("##ResultSplitter", resultPaneHeight, 100.0f * uiScale, maxResultHeight);
 
@@ -1200,8 +1214,20 @@ int main() {
             ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x - goButtonWidth - ImGui::GetStyle().ItemSpacing.x);
             
             if (ImGui::InputTextMultiline("##rawInput", inputBuf, sizeof(inputBuf), ImVec2(-1.0f, inputHeight),
-                                          ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackAlways, cursorCallback, &inputCursor))
+                                          ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackAlways, cursorCallback, &inputCursor)) {
                 runCalculation();
+                if (lastResult.success) {
+                    std::string rtext = lastResult.isTextResult && !lastResult.textValue.empty()
+                        ? lastResult.textValue
+                        : (std::ostringstream{} << std::setprecision(12) << lastResult.finalValue).str();
+                    calcMainHistory.push_back({std::string(inputBuf), rtext});
+                    if (calcMainHistory.size() > 50) calcMainHistory.erase(calcMainHistory.begin());
+                    // Mulai ulang: kosongkan input agar user bisa langsung mengetik baru
+                    inputBuf[0] = '\0';
+                    cursorPos = 0;
+                    inputCursor.refocus = true;
+                }
+            }
             ImGui::PopItemWidth();
             ImGui::SameLine();
             
@@ -1209,7 +1235,20 @@ int main() {
             ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.90f, 0.25f, 0.30f, 1.0f));
             ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.70f, 0.15f, 0.20f, 1.0f));
             ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
-            if (ImGui::Button("Go", ImVec2(goButtonWidth, inputHeight))) runCalculation();
+            if (ImGui::Button("Go", ImVec2(goButtonWidth, inputHeight))) {
+                runCalculation();
+                if (lastResult.success) {
+                    std::string rtext = lastResult.isTextResult && !lastResult.textValue.empty()
+                        ? lastResult.textValue
+                        : (std::ostringstream{} << std::setprecision(12) << lastResult.finalValue).str();
+                    calcMainHistory.push_back({std::string(inputBuf), rtext});
+                    if (calcMainHistory.size() > 50) calcMainHistory.erase(calcMainHistory.begin());
+                    // Mulai ulang: kosongkan input agar user bisa langsung mengetik baru
+                    inputBuf[0] = '\0';
+                    cursorPos = 0;
+                    inputCursor.refocus = true;
+                }
+            }
             ImGui::PopStyleVar(); ImGui::PopStyleColor(3);
             ImGui::EndGroup();
             ImGui::PopStyleVar();
