@@ -180,4 +180,429 @@ public:
     }
 };
 
+// ---------------------------------------------------------------------------
+// Kalkulator elektrikal terpadu (konversi & rumus praktis).
+// Dipisah dari class ElectricalEngine di atas agar API lama (RLC, phasor,
+// engineering notation) tetap utuh.
+// ---------------------------------------------------------------------------
+namespace ElectricalCalc {
+
+enum class CircuitType { DC, AC_1PHASE, AC_3PHASE };
+
+struct CalcResult {
+    double value = 0.0;
+    std::string unit;
+    std::string formula;
+    bool success = false;
+    std::string errorMsg;
+};
+
+inline CalcResult makeResult(double value, const char* unit, const char* formula) {
+    CalcResult res;
+    res.value = value;
+    res.unit = unit;
+    res.formula = formula;
+    res.success = true;
+    return res;
+}
+
+inline CalcResult makeError(const char* message) {
+    CalcResult res;
+    res.errorMsg = message;
+    return res;
+}
+
+inline double phaseFactor(CircuitType type) {
+    return (type == CircuitType::AC_3PHASE) ? std::sqrt(3.0) : 1.0;
+}
+
+inline double powerMultiplier(CircuitType type, double pf) {
+    if (type == CircuitType::DC) return 1.0;
+    return phaseFactor(type) * pf;
+}
+
+inline bool validPowerFactor(double pf) {
+    return pf > 0.0 && pf <= 1.0;
+}
+
+// --- Power & arus ---------------------------------------------------------
+
+inline CalcResult ampsToWatts(double amps, double volts, CircuitType type, double pf) {
+    if (amps < 0.0 || volts < 0.0) return makeError("Arus dan tegangan tidak boleh negatif");
+    if (type != CircuitType::DC && !validPowerFactor(pf))
+        return makeError("Power factor harus di antara 0 dan 1");
+    const double value = volts * amps * powerMultiplier(type, pf);
+    const char* formula = (type == CircuitType::DC)
+        ? "P(W) = V(V) x I(A)"
+        : (type == CircuitType::AC_1PHASE
+            ? "P(W) = V(V) x I(A) x PF"
+            : "P(W) = sqrt(3) x V(V) x I(A) x PF");
+    return makeResult(value, "W", formula);
+}
+
+inline CalcResult ampsToKw(double amps, double volts, CircuitType type, double pf) {
+    CalcResult res = ampsToWatts(amps, volts, type, pf);
+    if (!res.success) return res;
+    res.value /= 1000.0;
+    res.unit = "kW";
+    res.formula = (type == CircuitType::DC)
+        ? "P(kW) = V(V) x I(A) / 1000"
+        : (type == CircuitType::AC_1PHASE
+            ? "P(kW) = V(V) x I(A) x PF / 1000"
+            : "P(kW) = sqrt(3) x V(V) x I(A) x PF / 1000");
+    return res;
+}
+
+inline CalcResult ampsToVa(double amps, double volts, CircuitType type) {
+    if (amps < 0.0 || volts < 0.0) return makeError("Arus dan tegangan tidak boleh negatif");
+    const double value = volts * amps * phaseFactor(type);
+    const char* formula = (type == CircuitType::AC_3PHASE)
+        ? "S(VA) = sqrt(3) x V(V) x I(A)"
+        : "S(VA) = V(V) x I(A)";
+    return makeResult(value, "VA", formula);
+}
+
+inline CalcResult ampsToKva(double amps, double volts, CircuitType type) {
+    CalcResult res = ampsToVa(amps, volts, type);
+    if (!res.success) return res;
+    res.value /= 1000.0;
+    res.unit = "kVA";
+    res.formula = (type == CircuitType::AC_3PHASE)
+        ? "S(kVA) = sqrt(3) x V(V) x I(A) / 1000"
+        : "S(kVA) = V(V) x I(A) / 1000";
+    return res;
+}
+
+inline CalcResult wattsToAmps(double watts, double volts, CircuitType type, double pf) {
+    if (watts < 0.0 || volts < 0.0) return makeError("Daya dan tegangan tidak boleh negatif");
+    if (type != CircuitType::DC && !validPowerFactor(pf))
+        return makeError("Power factor harus di antara 0 dan 1");
+    const double multiplier = powerMultiplier(type, pf);
+    if (volts == 0.0 || multiplier == 0.0)
+        return makeError("Tegangan atau PF tidak boleh 0");
+    const char* formula = (type == CircuitType::DC)
+        ? "I(A) = P(W) / V(V)"
+        : (type == CircuitType::AC_1PHASE
+            ? "I(A) = P(W) / (V(V) x PF)"
+            : "I(A) = P(W) / (sqrt(3) x V(V) x PF)");
+    return makeResult(watts / (volts * multiplier), "A", formula);
+}
+
+inline CalcResult kwToAmps(double kw, double volts, CircuitType type, double pf) {
+    CalcResult res = wattsToAmps(kw * 1000.0, volts, type, pf);
+    if (res.success) {
+        res.formula = (type == CircuitType::DC)
+            ? "I(A) = P(kW) x 1000 / V(V)"
+            : (type == CircuitType::AC_1PHASE
+                ? "I(A) = P(kW) x 1000 / (V(V) x PF)"
+                : "I(A) = P(kW) x 1000 / (sqrt(3) x V(V) x PF)");
+    }
+    return res;
+}
+
+inline CalcResult vaToWatts(double va, CircuitType type, double pf) {
+    if (va < 0.0) return makeError("Daya semu tidak boleh negatif");
+    if (type != CircuitType::DC && !validPowerFactor(pf))
+        return makeError("Power factor harus di antara 0 dan 1");
+    const double value = (type == CircuitType::DC) ? va : va * pf;
+    return makeResult(value, "W", "P(W) = S(VA) x PF");
+}
+
+inline CalcResult kwToKva(double kw, double pf) {
+    if (kw < 0.0) return makeError("Daya tidak boleh negatif");
+    if (!validPowerFactor(pf)) return makeError("Power factor harus di antara 0 dan 1");
+    return makeResult(kw / pf, "kVA", "S(kVA) = P(kW) / PF");
+}
+
+inline CalcResult kvaToKw(double kva, double pf) {
+    if (kva < 0.0) return makeError("Daya semu tidak boleh negatif");
+    if (!validPowerFactor(pf)) return makeError("Power factor harus di antara 0 dan 1");
+    return makeResult(kva * pf, "kW", "P(kW) = S(kVA) x PF");
+}
+
+inline CalcResult kvaToAmps(double kva, double volts, CircuitType type) {
+    if (kva < 0.0 || volts < 0.0) return makeError("Nilai tidak boleh negatif");
+    const double denominator = volts * phaseFactor(type);
+    if (denominator == 0.0) return makeError("Tegangan tidak boleh 0");
+    const char* formula = (type == CircuitType::AC_3PHASE)
+        ? "I(A) = S(kVA) x 1000 / (sqrt(3) x V(V))"
+        : "I(A) = S(kVA) x 1000 / V(V)";
+    return makeResult((kva * 1000.0) / denominator, "A", formula);
+}
+
+inline CalcResult wattsToKwh(double watts, double hours) {
+    if (watts < 0.0 || hours < 0.0) return makeError("Daya dan waktu tidak boleh negatif");
+    return makeResult((watts * hours) / 1000.0, "kWh",
+                      "E(kWh) = P(W) x t(h) / 1000");
+}
+
+inline CalcResult kwhToWatts(double kwh, double hours) {
+    if (kwh < 0.0) return makeError("Energi tidak boleh negatif");
+    if (hours <= 0.0) return makeError("Waktu harus lebih besar dari 0");
+    return makeResult((kwh * 1000.0) / hours, "W",
+                      "P(W) = E(kWh) x 1000 / t(h)");
+}
+
+inline CalcResult hpToWatts(double hp) {
+    if (hp < 0.0) return makeError("Horsepower tidak boleh negatif");
+    return makeResult(hp * 746.0, "W", "P(W) = HP x 746");
+}
+
+inline CalcResult wattsToHp(double watts) {
+    if (watts < 0.0) return makeError("Daya tidak boleh negatif");
+    return makeResult(watts / 746.0, "HP", "HP = P(W) / 746");
+}
+
+// --- Hukum Ohm ------------------------------------------------------------
+
+inline CalcResult voltsToAmps(double volts, double ohms) {
+    if (volts < 0.0 || ohms < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (ohms == 0.0) return makeError("Resistansi tidak boleh 0");
+    return makeResult(volts / ohms, "A", "I(A) = V(V) / R(Ohm)");
+}
+
+inline CalcResult ampsToVolts(double amps, double ohms) {
+    if (amps < 0.0 || ohms < 0.0) return makeError("Nilai tidak boleh negatif");
+    return makeResult(amps * ohms, "V", "V(V) = I(A) x R(Ohm)");
+}
+
+inline CalcResult voltsToWattsResistive(double volts, double ohms) {
+    if (volts < 0.0 || ohms < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (ohms == 0.0) return makeError("Resistansi tidak boleh 0");
+    return makeResult((volts * volts) / ohms, "W", "P(W) = V(V)^2 / R(Ohm)");
+}
+
+inline CalcResult ampsToWattsResistive(double amps, double ohms) {
+    if (amps < 0.0 || ohms < 0.0) return makeError("Nilai tidak boleh negatif");
+    return makeResult(amps * amps * ohms, "W", "P(W) = I(A)^2 x R(Ohm)");
+}
+
+// --- Baterai & energi -----------------------------------------------------
+
+inline CalcResult mahToWh(double mah, double volts) {
+    if (mah < 0.0 || volts < 0.0) return makeError("Nilai tidak boleh negatif");
+    return makeResult((mah * volts) / 1000.0, "Wh",
+                      "E(Wh) = Q(mAh) x V(V) / 1000");
+}
+
+inline CalcResult whToMah(double wh, double volts) {
+    if (wh < 0.0 || volts < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (volts == 0.0) return makeError("Tegangan tidak boleh 0");
+    return makeResult((wh * 1000.0) / volts, "mAh",
+                      "Q(mAh) = E(Wh) x 1000 / V(V)");
+}
+
+inline CalcResult ahToWh(double ah, double volts) {
+    if (ah < 0.0 || volts < 0.0) return makeError("Nilai tidak boleh negatif");
+    return makeResult(ah * volts, "Wh", "E(Wh) = Q(Ah) x V(V)");
+}
+
+inline CalcResult whToAh(double wh, double volts) {
+    if (wh < 0.0 || volts < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (volts == 0.0) return makeError("Tegangan tidak boleh 0");
+    return makeResult(wh / volts, "Ah", "Q(Ah) = E(Wh) / V(V)");
+}
+
+inline CalcResult ahToCoulombs(double ah) {
+    if (ah < 0.0) return makeError("Kapasitas tidak boleh negatif");
+    return makeResult(ah * 3600.0, "C", "Q(C) = Q(Ah) x 3600");
+}
+
+inline CalcResult coulombsToAh(double coulombs) {
+    if (coulombs < 0.0) return makeError("Muatan tidak boleh negatif");
+    return makeResult(coulombs / 3600.0, "Ah", "Q(Ah) = Q(C) / 3600");
+}
+
+inline CalcResult voltsToJoules(double volts, double coulombs) {
+    if (volts < 0.0 || coulombs < 0.0) return makeError("Nilai tidak boleh negatif");
+    return makeResult(volts * coulombs, "J", "E(J) = V(V) x Q(C)");
+}
+
+// Runtime = kapasitas / beban x efisiensi (persen).
+inline CalcResult batteryRuntime(double mah, double loadMa, double efficiencyPercent) {
+    if (mah < 0.0 || loadMa < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (loadMa == 0.0) return makeError("Arus beban tidak boleh 0");
+    if (efficiencyPercent <= 0.0 || efficiencyPercent > 100.0)
+        return makeError("Efisiensi harus di antara 0 dan 100%");
+    const double hours = (mah / loadMa) * (efficiencyPercent / 100.0);
+    return makeResult(hours, "h",
+                      "t(h) = Q(mAh) / I(mA) x efisiensi(%) / 100");
+}
+
+// --- Embedded / praktis ---------------------------------------------------
+
+inline CalcResult voltageDivider(double vin, double r1, double r2) {
+    if (vin < 0.0 || r1 < 0.0 || r2 < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (r1 + r2 == 0.0) return makeError("R1 + R2 tidak boleh 0");
+    return makeResult(vin * (r2 / (r1 + r2)), "V",
+                      "Vout = Vin x R2 / (R1 + R2)");
+}
+
+inline CalcResult ledResistor(double vsource, double vled, double iledMa) {
+    if (vsource < 0.0 || vled < 0.0 || iledMa < 0.0)
+        return makeError("Nilai tidak boleh negatif");
+    if (iledMa == 0.0) return makeError("Arus LED tidak boleh 0");
+    if (vsource < vled) return makeError("Vsource harus >= Vled");
+    return makeResult((vsource - vled) / (iledMa / 1000.0), "Ohm",
+                      "R(Ohm) = (Vsource - Vled) / I(A)");
+}
+
+inline CalcResult dbmToMw(double dbm) {
+    return makeResult(std::pow(10.0, dbm / 10.0), "mW",
+                      "P(mW) = 10^(dBm / 10)");
+}
+
+inline CalcResult mwToDbm(double mw) {
+    if (mw <= 0.0) return makeError("Daya harus lebih besar dari 0");
+    return makeResult(10.0 * std::log10(mw), "dBm",
+                      "dBm = 10 x log10(P(mW))");
+}
+
+// --- Registry untuk UI ----------------------------------------------------
+// Satu tempat untuk menambah kalkulator baru; main.cpp tidak perlu diubah.
+
+struct CalculatorSpec {
+    const char* group;
+    const char* name;
+    int inputCount;
+    const char* inputLabels[3];
+    double defaults[3];
+    bool usesCircuit;
+    CalcResult (*compute)(const double* in, CircuitType type, double pf);
+};
+
+inline const std::vector<CalculatorSpec>& calculatorSpecs() {
+    static const std::vector<CalculatorSpec> specs = {
+        {"Power", "Amps ke Watts", 2, {"Arus (A)", "Tegangan (V)", ""},
+         {10.0, 12.0, 0.0}, true,
+         [](const double* in, CircuitType t, double pf) {
+             return ampsToWatts(in[0], in[1], t, pf); }},
+        {"Power", "Amps ke kW", 2, {"Arus (A)", "Tegangan (V)", ""},
+         {10.0, 12.0, 0.0}, true,
+         [](const double* in, CircuitType t, double pf) {
+             return ampsToKw(in[0], in[1], t, pf); }},
+        {"Power", "Amps ke VA", 2, {"Arus (A)", "Tegangan (V)", ""},
+         {10.0, 220.0, 0.0}, true,
+         [](const double* in, CircuitType t, double) {
+             return ampsToVa(in[0], in[1], t); }},
+        {"Power", "Amps ke kVA", 2, {"Arus (A)", "Tegangan (V)", ""},
+         {10.0, 380.0, 0.0}, true,
+         [](const double* in, CircuitType t, double) {
+             return ampsToKva(in[0], in[1], t); }},
+        {"Power", "Watts ke Amps", 2, {"Daya (W)", "Tegangan (V)", ""},
+         {1200.0, 220.0, 0.0}, true,
+         [](const double* in, CircuitType t, double pf) {
+             return wattsToAmps(in[0], in[1], t, pf); }},
+        {"Power", "kW ke Amps", 2, {"Daya (kW)", "Tegangan (V)", ""},
+         {1.2, 220.0, 0.0}, true,
+         [](const double* in, CircuitType t, double pf) {
+             return kwToAmps(in[0], in[1], t, pf); }},
+        {"Power", "VA ke Watts", 1, {"Daya semu (VA)", "", ""},
+         {2200.0, 0.0, 0.0}, true,
+         [](const double* in, CircuitType t, double pf) {
+             return vaToWatts(in[0], t, pf); }},
+        {"Power", "kW ke kVA", 1, {"Daya (kW)", "", ""},
+         {1.0, 0.0, 0.0}, true,
+         [](const double* in, CircuitType, double pf) {
+             return kwToKva(in[0], pf); }},
+        {"Power", "kVA ke kW", 1, {"Daya semu (kVA)", "", ""},
+         {1.0, 0.0, 0.0}, true,
+         [](const double* in, CircuitType, double pf) {
+             return kvaToKw(in[0], pf); }},
+        {"Power", "kVA ke Amps", 2, {"Daya semu (kVA)", "Tegangan (V)", ""},
+         {10.0, 380.0, 0.0}, true,
+         [](const double* in, CircuitType t, double) {
+             return kvaToAmps(in[0], in[1], t); }},
+        {"Power", "Watts ke kWh", 2, {"Daya (W)", "Waktu (jam)", ""},
+         {1000.0, 2.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return wattsToKwh(in[0], in[1]); }},
+        {"Power", "kWh ke Watts", 2, {"Energi (kWh)", "Waktu (jam)", ""},
+         {2.0, 4.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return kwhToWatts(in[0], in[1]); }},
+        {"Power", "HP ke Watts", 1, {"Horsepower (HP)", "", ""},
+         {1.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return hpToWatts(in[0]); }},
+        {"Power", "Watts ke HP", 1, {"Daya (W)", "", ""},
+         {746.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return wattsToHp(in[0]); }},
+
+        {"Hukum Ohm", "Volts ke Amps", 2, {"Tegangan (V)", "Resistansi (Ohm)", ""},
+         {12.0, 100.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return voltsToAmps(in[0], in[1]); }},
+        {"Hukum Ohm", "Amps ke Volts", 2, {"Arus (A)", "Resistansi (Ohm)", ""},
+         {0.5, 100.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return ampsToVolts(in[0], in[1]); }},
+        {"Hukum Ohm", "Volts ke Watts (V^2/R)", 2, {"Tegangan (V)", "Resistansi (Ohm)", ""},
+         {12.0, 100.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return voltsToWattsResistive(in[0], in[1]); }},
+        {"Hukum Ohm", "Amps ke Watts (I^2 R)", 2, {"Arus (A)", "Resistansi (Ohm)", ""},
+         {2.0, 10.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return ampsToWattsResistive(in[0], in[1]); }},
+
+        {"Baterai & Energi", "mAh ke Wh", 2, {"Kapasitas (mAh)", "Tegangan (V)", ""},
+         {5000.0, 3.7, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return mahToWh(in[0], in[1]); }},
+        {"Baterai & Energi", "Wh ke mAh", 2, {"Energi (Wh)", "Tegangan (V)", ""},
+         {18.5, 3.7, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return whToMah(in[0], in[1]); }},
+        {"Baterai & Energi", "Ah ke Wh", 2, {"Kapasitas (Ah)", "Tegangan (V)", ""},
+         {5.0, 12.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return ahToWh(in[0], in[1]); }},
+        {"Baterai & Energi", "Wh ke Ah", 2, {"Energi (Wh)", "Tegangan (V)", ""},
+         {60.0, 12.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return whToAh(in[0], in[1]); }},
+        {"Baterai & Energi", "Ah ke Coulombs", 1, {"Kapasitas (Ah)", "", ""},
+         {2.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return ahToCoulombs(in[0]); }},
+        {"Baterai & Energi", "Coulombs ke Ah", 1, {"Muatan (C)", "", ""},
+         {7200.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return coulombsToAh(in[0]); }},
+        {"Baterai & Energi", "Volts ke Joules", 2, {"Tegangan (V)", "Muatan (C)", ""},
+         {12.0, 10.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return voltsToJoules(in[0], in[1]); }},
+        {"Baterai & Energi", "Runtime Baterai", 3,
+         {"Kapasitas (mAh)", "Beban (mA)", "Efisiensi (%)"},
+         {2000.0, 200.0, 85.0}, false,
+         [](const double* in, CircuitType, double) {
+             return batteryRuntime(in[0], in[1], in[2]); }},
+
+        {"Embedded", "Voltage Divider", 3,
+         {"Vin (V)", "R1 (Ohm)", "R2 (Ohm)"},
+         {12.0, 10000.0, 4700.0}, false,
+         [](const double* in, CircuitType, double) {
+             return voltageDivider(in[0], in[1], in[2]); }},
+        {"Embedded", "Resistor LED", 3,
+         {"Vsource (V)", "Vled (V)", "Iled (mA)"},
+         {5.0, 2.0, 20.0}, false,
+         [](const double* in, CircuitType, double) {
+             return ledResistor(in[0], in[1], in[2]); }},
+        {"Embedded", "dBm ke mW", 1, {"Daya (dBm)", "", ""},
+         {0.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return dbmToMw(in[0]); }},
+        {"Embedded", "mW ke dBm", 1, {"Daya (mW)", "", ""},
+         {100.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return mwToDbm(in[0]); }},
+    };
+    return specs;
+}
+
+} // namespace ElectricalCalc
+
 } // namespace Vektorix

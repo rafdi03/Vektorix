@@ -956,7 +956,7 @@ int main() {
         if (ImGui::BeginPopup("ExtraToolsPopup")) {
             if (ImGui::MenuItem("Tabel Nilai Fungsi")) activeTab = Vektorix::TI84Tab::FUNCTION_TABLE;
             if (ImGui::MenuItem("Matriks 3x3")) activeTab = Vektorix::TI84Tab::MATRIX_SOLVER;
-            if (ImGui::MenuItem("Fisika & Rangkaian RLC")) activeTab = Vektorix::TI84Tab::ELECTRICAL_PHYSICS;
+            if (ImGui::MenuItem("Elektrikal & Rangkaian RLC")) activeTab = Vektorix::TI84Tab::ELECTRICAL_PHYSICS;
             if (ImGui::MenuItem("Biner & Satuan")) activeTab = Vektorix::TI84Tab::EMBEDDED_QALCULATE;
             if (ImGui::MenuItem("Pengelola Satuan")) showUnitManager = true;
             if (ImGui::MenuItem("Hitung dari Gambar (OCR)")) activeTab = Vektorix::TI84Tab::IMAGE_OCR;
@@ -1623,24 +1623,126 @@ int main() {
             }
 
             if (activeTab == Vektorix::TI84Tab::ELECTRICAL_PHYSICS) {
-                static double rlcR = 10.0, rlcL = 0.01, rlcC = 0.0001;
-                static Vektorix::ElectricalEngine::ResonanceResult resonance;
-                ImGui::TextDisabled("Rangkaian RLC");
-                ImGui::SetNextItemWidth(140.0f);
-                ImGui::InputDouble("R (Ohm)", &rlcR, 0.0, 0.0, "%.6g");
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(140.0f);
-                ImGui::InputDouble("L (Henry)", &rlcL, 0.0, 0.0, "%.8g");
-                ImGui::SameLine();
-                ImGui::SetNextItemWidth(140.0f);
-                ImGui::InputDouble("C (Farad)", &rlcC, 0.0, 0.0, "%.10g");
-                if (ImGui::Button("Hitung resonansi")) {
-                    resonance = Vektorix::ElectricalEngine::rlcResonance(rlcR, rlcL, rlcC);
+                using namespace Vektorix::ElectricalCalc;
+                const auto& specs = calculatorSpecs();
+
+                static std::vector<double> calcValues;
+                static bool calcValuesReady = false;
+                static int selectedCalc = 0;
+                static int circuitTypeInt = 0;
+                static double powerFactor = 1.0;
+                static int resultIndex = -1;
+                static CalcResult lastResult;
+
+                if (!calcValuesReady) {
+                    calcValues.assign(specs.size() * 3, 0.0);
+                    for (std::size_t i = 0; i < specs.size(); ++i)
+                        for (int k = 0; k < 3; ++k)
+                            calcValues[i * 3 + k] = specs[i].defaults[k];
+                    calcValuesReady = true;
                 }
-                ImGui::Text("f0 = %.12g Hz", resonance.f0);
-                ImGui::Text("omega0 = %.12g rad/s", resonance.omega0);
-                ImGui::Text("Q = %.12g", resonance.Q);
-                ImGui::Text("Bandwidth = %.12g Hz", resonance.bandwidth);
+                if (selectedCalc < 0 || selectedCalc >= (int)specs.size())
+                    selectedCalc = 0;
+
+                ImGui::TextColored(ImVec4(0.20f, 0.85f, 0.75f, 1.0f),
+                                   "Electrical Engineering Calculator");
+                ImGui::TextDisabled(
+                    "Presisi double (64-bit). Pilih kalkulator, isi nilai, lalu Hitung.");
+                ImGui::Spacing();
+
+                ImGui::SetNextItemWidth(380.0f * uiScale);
+                if (ImGui::BeginCombo("Kalkulator", specs[selectedCalc].name)) {
+                    const char* currentGroup = nullptr;
+                    for (int i = 0; i < (int)specs.size(); ++i) {
+                        if (!currentGroup ||
+                            std::strcmp(currentGroup, specs[i].group) != 0) {
+                            currentGroup = specs[i].group;
+                            ImGui::TextDisabled("%s", currentGroup);
+                        }
+                        const bool isSelected = (selectedCalc == i);
+                        if (ImGui::Selectable(specs[i].name, isSelected)) {
+                            selectedCalc = i;
+                            resultIndex = -1;
+                        }
+                        if (isSelected) ImGui::SetItemDefaultFocus();
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::SameLine();
+                ImGui::TextDisabled("%s", specs[selectedCalc].group);
+
+                const CalculatorSpec& spec = specs[selectedCalc];
+                double* values = calcValues.data() + selectedCalc * 3;
+                for (int i = 0; i < spec.inputCount; ++i) {
+                    if (i > 0) ImGui::SameLine();
+                    ImGui::SetNextItemWidth(170.0f * uiScale);
+                    ImGui::InputDouble(spec.inputLabels[i], &values[i],
+                                       0.0, 0.0, "%.10g");
+                }
+
+                if (spec.usesCircuit) {
+                    ImGui::SetNextItemWidth(210.0f * uiScale);
+                    ImGui::Combo("Tipe Sirkuit", &circuitTypeInt,
+                                 "DC\0AC 1-Phase\0AC 3-Phase\0");
+                    if (circuitTypeInt > 0) {
+                        ImGui::SameLine();
+                        ImGui::SetNextItemWidth(150.0f * uiScale);
+                        ImGui::InputDouble("Power Factor (PF)", &powerFactor,
+                                           0.0, 0.0, "%.3f");
+                        powerFactor = std::clamp(powerFactor, 0.01, 1.0);
+                    }
+                }
+
+                ImGui::Spacing();
+                if (ImGui::Button("Hitung", ImVec2(150.0f * uiScale,
+                                                   34.0f * uiScale))) {
+                    const auto circuitType =
+                        static_cast<CircuitType>(circuitTypeInt);
+                    lastResult = spec.compute(values, circuitType, powerFactor);
+                    resultIndex = selectedCalc;
+                }
+
+                if (resultIndex == selectedCalc) {
+                    ImGui::Separator();
+                    if (lastResult.success) {
+                        ImGui::TextDisabled("Hasil");
+                        ImGui::TextColored(ImVec4(0.20f, 0.90f, 0.50f, 1.0f),
+                                           "%.10g %s", lastResult.value,
+                                           lastResult.unit.c_str());
+                        ImGui::TextDisabled("Rumus: %s",
+                                            lastResult.formula.c_str());
+                        ImGui::TextDisabled(
+                            "Engineering: %s",
+                            Vektorix::ElectricalEngine::toEngineeringString(
+                                lastResult.value, lastResult.unit).c_str());
+                    } else {
+                        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
+                                           "Error: %s",
+                                           lastResult.errorMsg.c_str());
+                    }
+                }
+
+                ImGui::Spacing();
+                if (ImGui::CollapsingHeader("Rangkaian RLC (lanjutan)")) {
+                    static double rlcR = 10.0, rlcL = 0.01, rlcC = 0.0001;
+                    static Vektorix::ElectricalEngine::ResonanceResult resonance;
+                    ImGui::SetNextItemWidth(140.0f);
+                    ImGui::InputDouble("R (Ohm)", &rlcR, 0.0, 0.0, "%.6g");
+                    ImGui::SameLine();
+                    ImGui::SetNextItemWidth(140.0f);
+                    ImGui::InputDouble("L (Henry)", &rlcL, 0.0, 0.0, "%.8g");
+                    ImGui::SameLine();
+                    ImGui::SetNextItemWidth(140.0f);
+                    ImGui::InputDouble("C (Farad)", &rlcC, 0.0, 0.0, "%.10g");
+                    if (ImGui::Button("Hitung resonansi")) {
+                        resonance = Vektorix::ElectricalEngine::rlcResonance(
+                            rlcR, rlcL, rlcC);
+                    }
+                    ImGui::Text("f0 = %.12g Hz", resonance.f0);
+                    ImGui::Text("omega0 = %.12g rad/s", resonance.omega0);
+                    ImGui::Text("Q = %.12g", resonance.Q);
+                    ImGui::Text("Bandwidth = %.12g Hz", resonance.bandwidth);
+                }
             }
 
             if (activeTab == Vektorix::TI84Tab::EMBEDDED_QALCULATE) {

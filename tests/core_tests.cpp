@@ -434,6 +434,58 @@ int main() {
     check(Vektorix::ElectricalEngine::toEngineeringString(0.0000047, "F") == "4.700 uF", "engineering notation uF");
     check(Vektorix::ElectricalEngine::toEngineeringString(15000.0, "Ohm") == "15.000 kOhm", "engineering notation kOhm");
 
+    // Kalkulator elektrikal terpadu (konversi daya, baterai, embedded)
+    {
+        using namespace Vektorix::ElectricalCalc;
+        auto dc = ampsToWatts(10.0, 12.0, CircuitType::DC, 1.0);
+        check(dc.success && std::abs(dc.value - 120.0) < 1e-9,
+              "elektrikal: amps to watts DC");
+
+        auto ac3 = ampsToKw(10.0, 380.0, CircuitType::AC_3PHASE, 0.8);
+        check(ac3.success && std::abs(ac3.value - 5.26543) < 0.01,
+              "elektrikal: amps to kW AC 3-phase");
+
+        auto current = wattsToAmps(1200.0, 220.0, CircuitType::AC_1PHASE, 0.9);
+        check(current.success && std::abs(current.value - 6.060606) < 1e-5,
+              "elektrikal: watts to amps AC 1-phase");
+
+        auto kvaCurrent = kvaToAmps(10.0, 380.0, CircuitType::AC_3PHASE);
+        check(kvaCurrent.success &&
+              std::abs(kvaCurrent.value -
+                       10000.0 / (std::sqrt(3.0) * 380.0)) < 1e-9,
+              "elektrikal: kVA to amps AC 3-phase");
+
+        auto energy = mahToWh(5000.0, 3.7);
+        check(energy.success && std::abs(energy.value - 18.5) < 1e-9,
+              "elektrikal: mAh to Wh");
+        auto capacity = whToMah(18.5, 3.7);
+        check(capacity.success && std::abs(capacity.value - 5000.0) < 1e-6,
+              "elektrikal: Wh to mAh");
+
+        auto divider = voltageDivider(12.0, 10000.0, 4700.0);
+        check(divider.success &&
+              std::abs(divider.value - 3.83673469) < 1e-6,
+              "elektrikal: voltage divider");
+
+        auto led = ledResistor(5.0, 2.0, 20.0);
+        check(led.success && std::abs(led.value - 150.0) < 1e-9,
+              "elektrikal: LED resistor");
+
+        auto runtime = batteryRuntime(2000.0, 200.0, 85.0);
+        check(runtime.success && std::abs(runtime.value - 8.5) < 1e-9,
+              "elektrikal: battery runtime");
+
+        check(std::abs(dbmToMw(0.0).value - 1.0) < 1e-12,
+              "elektrikal: dBm to mW");
+        check(std::abs(mwToDbm(100.0).value - 20.0) < 1e-12,
+              "elektrikal: mW to dBm");
+
+        check(!voltsToAmps(5.0, 0.0).success,
+              "elektrikal: reject zero resistance");
+        check(calculatorSpecs().size() >= 30,
+              "elektrikal: registry has 30+ calculators");
+    }
+
     // Validasi Qalculate & Embedded Engine
     // 1. Parser Hexadecimal & Binary
     checkValue("0x10 + 5", 21.0);
