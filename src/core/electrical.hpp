@@ -565,6 +565,41 @@ inline CalcResult i2cPullupMax(double trNs, double cBusPf) {
     return res;
 }
 
+// Oversampling: setiap 4x sampel menambah ~1 bit efektif (SNR +6.02 dB).
+inline CalcResult adcOversampling(double baseBits, double extraBits) {
+    int base = 0, extra = 0;
+    if (!isWholeNumber(baseBits) || !isWholeNumber(extraBits))
+        return makeError("Jumlah bit harus bilangan bulat");
+    base = static_cast<int>(std::lround(baseBits));
+    extra = static_cast<int>(std::lround(extraBits));
+    if (base < 1 || base > 32) return makeError("Base bit harus 1-32");
+    if (extra < 0 || extra > 8)
+        return makeError("Extra bit harus 0-8 (hardware standar)");
+    const double osr = std::pow(4.0, extra);
+    const double snrGain = 6.02 * extra;
+    CalcResult res = makeResult(osr, "samples",
+                                "OSR = 4^w, SNR gain = 6.02 x w (dB)");
+    res.note = "Resolusi efektif: " + fmtNumber(base + extra, 6) +
+               "-bit. Peningkatan SNR: +" + fmtNumber(snrGain, 6) +
+               " dB. Rata-ratakan " + fmtNumber(osr, 15) + " sampel";
+    return res;
+}
+
+// Kalibrasi 2 titik: Y = m x X + b, m = slope, b = offset.
+inline CalcResult sensorCalibration(double raw1, double act1, double raw2,
+                                    double act2) {
+    if (std::abs(raw2 - raw1) < 1e-9)
+        return makeError("Raw 1 dan Raw 2 tidak boleh sama");
+    const double m = (act2 - act1) / (raw2 - raw1);
+    const double b = act1 - m * raw1;
+    CalcResult res = makeResult(m, "unit/ADC", "Y = m x X + b");
+    res.showEngineering = false;
+    res.note = "Offset (b) = " + fmtNumber(b, 10) +
+               " unit. Firmware: nilai = (" + fmtNumber(m, 10) +
+               " x raw) + (" + fmtNumber(b, 10) + ")";
+    return res;
+}
+
 // --- PCB Design -----------------------------------------------------------
 
 // IPC-2221: A(mils^2) = (I / (k x dT^b))^(1/c), lebar = A / tebal tembaga.
@@ -641,6 +676,24 @@ inline CalcResult traceResistance(double lengthMm, double widthMm,
     return res;
 }
 
+// Annular ring = (pad - drill)/2 - toleransi fabrikasi.
+inline CalcResult annularRing(double padDia, double drillDia, double fabTol) {
+    if (padDia <= 0.0 || drillDia <= 0.0)
+        return makeError("Diameter pad dan drill harus > 0");
+    if (padDia <= drillDia)
+        return makeError("Diameter pad harus lebih besar dari drill");
+    if (fabTol < 0.0) return makeError("Toleransi fabrikasi tidak boleh negatif");
+    const double nominal = (padDia - drillDia) / 2.0;
+    const double actual = nominal - fabTol;
+    CalcResult res = makeResult(actual, "mm",
+                                "Ring = (Pad - Drill) / 2 - Toleransi_Fab");
+    res.note = actual < 0.05
+        ? "PERINGATAN: ring efektif < 0.05 mm, risiko break-out tinggi!"
+        : "Nominal ring = " + fmtNumber(nominal, 6) +
+              " mm; aman untuk fabrikasi standar";
+    return res;
+}
+
 // --- Thermal --------------------------------------------------------------
 
 // Tj = Ta + P x Rth_JA; tjMax (opsional) untuk cek margin.
@@ -695,7 +748,6 @@ inline CalcResult boostDutyCycle(double vin, double vout, double vd) {
 }
 
 // --- Sensor lanjutan ------------------------------------------------------
-
 // NTC Steinhart-Hart (3 koefisien): 1/T = A + B ln(R) + C (ln R)^3.
 inline CalcResult ntcSteinhartHart(double rMeas, double a, double b, double c) {
     if (rMeas <= 0.0)
@@ -1024,6 +1076,17 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {10000.0, 1.129148e-3, 2.34125e-4, 8.76741e-8}, false,
          [](const double* in, CircuitType, double) {
              return ntcSteinhartHart(in[0], in[1], in[2], in[3]); }},
+        {"Sensor & ADC", "ADC Oversampling (ENOB)", 2,
+         {"Base bits", "Extra bits", "", ""},
+         {12.0, 2.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return adcOversampling(in[0], in[1]); },
+         {true, true, false, false}},
+        {"Sensor & ADC", "Kalibrasi Sensor 2 Titik", 4,
+         {"Raw 1", "Nilai 1", "Raw 2", "Nilai 2"},
+         {100.0, 0.0, 900.0, 100.0}, false,
+         [](const double* in, CircuitType, double) {
+             return sensorCalibration(in[0], in[1], in[2], in[3]); }},
 
         {"PCB Design", "Trace Width IPC-2221 (Ext)", 3,
          {"Arus (A)", "Kenaikan suhu (degC)", "Tebal Cu (oz)"},
@@ -1051,6 +1114,11 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {100.0, 1.0, 1.0, 1.0}, false,
          [](const double* in, CircuitType, double) {
              return traceResistance(in[0], in[1], in[2], in[3]); }},
+        {"PCB Design", "PCB Annular Ring", 3,
+         {"Pad dia (mm)", "Drill dia (mm)", "Fab tol (mm)", ""},
+         {0.6, 0.3, 0.05, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return annularRing(in[0], in[1], in[2]); }},
 
         {"Thermal", "Junction Temperature (Tj)", 4,
          {"Ta (degC)", "Disipasi P (W)", "Rth_JA (degC/W)", "Tj_max (degC)"},

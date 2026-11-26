@@ -686,6 +686,47 @@ int main() {
               "registry: 50+ calculators after phase 7");
     }
 
+    // Fase 8: oversampling, annular ring, dan kalibrasi 2 titik.
+    {
+        using namespace Vektorix::ElectricalCalc;
+
+        // 12-bit + 2 bit -> OSR 16, resolusi efektif 14-bit, +12.04 dB
+        auto os = adcOversampling(12.0, 2.0);
+        check(os.success && std::abs(os.value - 16.0) < 1e-12,
+              "oversampling: 2 extra bits -> OSR 16");
+        check(os.note.find("14-bit") != std::string::npos,
+              "oversampling: effective resolution note");
+        check(std::abs(adcOversampling(12.0, 0.0).value - 1.0) < 1e-12,
+              "oversampling: zero extra bits -> OSR 1");
+        check(!adcOversampling(0.0, 2.0).success,
+              "oversampling: reject base bits 0");
+        check(!adcOversampling(12.0, 9.0).success,
+              "oversampling: reject extra bits > 8");
+
+        // (0.6 - 0.3)/2 - 0.05 = 0.10 mm
+        auto ring = annularRing(0.6, 0.3, 0.05);
+        check(ring.success && std::abs(ring.value - 0.10) < 1e-12,
+              "ring: 0.6/0.3 pad-drill -> 0.10 mm");
+        auto ringThin = annularRing(0.30, 0.25, 0.02);
+        check(ringThin.success &&
+              ringThin.note.find("PERINGATAN") != std::string::npos,
+              "ring: warn when below 0.05 mm");
+        check(!annularRing(0.3, 0.4, 0.02).success,
+              "ring: reject pad <= drill");
+
+        // m = 0.125, b = -12.5
+        auto cal = sensorCalibration(100.0, 0.0, 900.0, 100.0);
+        check(cal.success && std::abs(cal.value - 0.125) < 1e-12,
+              "calibration: slope");
+        check(cal.note.find("-12.5") != std::string::npos,
+              "calibration: offset note");
+        check(!sensorCalibration(100.0, 0.0, 100.0, 100.0).success,
+              "calibration: reject identical raw points");
+
+        check(calculatorSpecs().size() >= 55,
+              "registry: 55+ calculators after phase 8");
+    }
+
     // Validasi Qalculate & Embedded Engine
     // 1. Parser Hexadecimal & Binary
     checkValue("0x10 + 5", 21.0);
