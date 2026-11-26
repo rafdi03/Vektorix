@@ -662,6 +662,113 @@ inline CalcResult junctionTemperature(double tAmbient, double power,
     return res;
 }
 
+// --- Power elektronika ----------------------------------------------------
+
+inline CalcResult buckDutyCycle(double vin, double vout, double vd) {
+    if (vin <= 0.0 || vout <= 0.0)
+        return makeError("Vin dan Vout harus lebih besar dari 0");
+    if (vd < 0.0) return makeError("Tegangan diode (Vd) tidak boleh negatif");
+    if (vout >= vin) return makeError("Vout harus lebih kecil dari Vin (buck)");
+    const double duty = (vout + vd) / (vin + vd);
+    CalcResult res = makeResult(duty, "",
+                                "D = (Vout + Vd) / (Vin + Vd)");
+    res.showEngineering = false;
+    res.note = "Duty cycle = " + fmtNumber(duty * 100.0, 6) +
+               " % (asumsi CCM, Vd = jatuh tegangan diode)";
+    return res;
+}
+
+inline CalcResult boostDutyCycle(double vin, double vout, double vd) {
+    if (vin <= 0.0 || vout <= 0.0)
+        return makeError("Vin dan Vout harus lebih besar dari 0");
+    if (vd < 0.0) return makeError("Tegangan diode (Vd) tidak boleh negatif");
+    if (vout <= vin) return makeError("Vout harus lebih besar dari Vin (boost)");
+    if (vd >= vin || vd >= vout)
+        return makeError("Vd harus lebih kecil dari Vin dan Vout");
+    const double duty = 1.0 - (vin - vd) / (vout - vd);
+    CalcResult res = makeResult(duty, "",
+                                "D = 1 - (Vin - Vd) / (Vout - Vd)");
+    res.showEngineering = false;
+    res.note = "Duty cycle = " + fmtNumber(duty * 100.0, 6) +
+               " % (asumsi CCM, Vd = jatuh tegangan diode)";
+    return res;
+}
+
+// --- Sensor lanjutan ------------------------------------------------------
+
+// NTC beta equation. R0 = resistansi pada 25 degC, B = konstanta beta.
+inline CalcResult ntcBeta(double r0, double beta, double rMeas) {
+    if (r0 <= 0.0 || beta <= 0.0 || rMeas <= 0.0)
+        return makeError("R0, Beta, dan R harus lebih besar dari 0");
+    constexpr double t0Kelvin = 298.15;
+    const double invT = 1.0 / t0Kelvin +
+                        (1.0 / beta) * std::log(rMeas / r0);
+    if (invT <= 0.0)
+        return makeError("Kombinasi nilai menghasilkan suhu tidak valid");
+    CalcResult res = makeResult(1.0 / invT - 273.15, "degC",
+                                "T = 1 / (1/T0 + (1/B) x ln(R/R0)) - 273.15");
+    res.showEngineering = false;
+    res.note = "T0 = 25 degC (298.15 K); gunakan R0 dan Beta dari datasheet NTC";
+    return res;
+}
+
+// Skala loop arus 4-20 mA ke rentang engineering (mis. 0-100 %).
+inline CalcResult currentLoopScaling(double iMeasMa, double rangeMin,
+                                     double rangeMax) {
+    if (rangeMax == rangeMin)
+        return makeError("Range min dan max tidak boleh sama");
+    if (iMeasMa < 0.0 || iMeasMa > 25.0)
+        return makeError("Arus loop harus di antara 0 dan 25 mA");
+    const double value =
+        (iMeasMa - 4.0) / 16.0 * (rangeMax - rangeMin) + rangeMin;
+    CalcResult res = makeResult(value, "",
+                                "Nilai = (I - 4) / 16 x (Max - Min) + Min");
+    res.showEngineering = false;
+    res.note = (iMeasMa < 4.0 || iMeasMa > 20.0)
+        ? "PERINGATAN: arus di luar rentang 4-20 mA (under/over-range)"
+        : "Arus dalam rentang normal 4-20 mA";
+    return res;
+}
+
+// PT100 Callendar-Van Dusen (T >= 0 degC): R = R0 x (1 + A T + B T^2).
+inline CalcResult pt100Temperature(double rMeas) {
+    if (rMeas <= 0.0)
+        return makeError("Resistansi PT100 harus lebih besar dari 0");
+    constexpr double r0 = 100.0;
+    constexpr double a = 3.9083e-3;
+    constexpr double b = -5.775e-7;
+    const double disc = a * a - 4.0 * b * (1.0 - rMeas / r0);
+    if (disc < 0.0)
+        return makeError("Resistansi di luar rentang PT100 yang valid");
+    const double t = (-a + std::sqrt(disc)) / (2.0 * b);
+    CalcResult res = makeResult(t, "degC",
+                                "R = R0 x (1 + A x T + B x T^2), R0 = 100 Ohm");
+    res.showEngineering = false;
+    res.note = "A = 3.9083e-3, B = -5.775e-7; akurat untuk T >= 0 degC";
+    return res;
+}
+
+// Pembagi tegangan worst-case dengan toleransi resistor simetris.
+inline CalcResult dividerWorstCase(double vin, double r1, double r2,
+                                   double tolPercent) {
+    if (vin < 0.0 || r1 <= 0.0 || r2 <= 0.0)
+        return makeError("Vin >= 0 dan R1, R2 harus > 0");
+    if (tolPercent < 0.0 || tolPercent >= 100.0)
+        return makeError("Toleransi harus di antara 0 dan 100 %");
+    const double t = tolPercent / 100.0;
+    const double r1Min = r1 * (1.0 - t), r1Max = r1 * (1.0 + t);
+    const double r2Min = r2 * (1.0 - t), r2Max = r2 * (1.0 + t);
+    const double vNom = vin * r2 / (r1 + r2);
+    const double vMin = vin * r2Min / (r1Max + r2Min);
+    const double vMax = vin * r2Max / (r1Min + r2Max);
+    CalcResult res = makeResult(vNom, "V",
+                                "Vout = Vin x R2 / (R1 + R2); R1, R2 +/- toleransi");
+    res.note = "Vout min = " + fmtNumber(vMin, 8) + " V, max = " +
+               fmtNumber(vMax, 8) + " V (toleransi " +
+               fmtNumber(tolPercent, 4) + " %)";
+    return res;
+}
+
 // --- Registry untuk UI ----------------------------------------------------
 // Satu tempat untuk menambah kalkulator baru; main.cpp tidak perlu diubah.
 
@@ -809,6 +916,11 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {100.0, 0.0, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return mwToDbm(in[0]); }},
+        {"Embedded", "Divider Worst-Case", 4,
+         {"Vin (V)", "R1 (Ohm)", "R2 (Ohm)", "Toleransi (%)"},
+         {12.0, 10000.0, 4700.0, 1.0}, false,
+         [](const double* in, CircuitType, double) {
+             return dividerWorstCase(in[0], in[1], in[2], in[3]); }},
 
         {"Sensor & ADC", "ADC Resolusi (LSB)", 2,
          {"V_ref (V)", "Jumlah bit (N)", "", ""},
@@ -842,6 +954,21 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {300.0, 200.0, 0.0, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return i2cPullupMax(in[0], in[1]); }},
+        {"Sensor & ADC", "NTC Thermistor (Beta)", 3,
+         {"R0 pada 25degC (Ohm)", "Beta (K)", "R terukur (Ohm)", ""},
+         {10000.0, 3950.0, 10000.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return ntcBeta(in[0], in[1], in[2]); }},
+        {"Sensor & ADC", "PT100 ke Suhu", 1,
+         {"R terukur (Ohm)", "", "", ""},
+         {138.5055, 0.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return pt100Temperature(in[0]); }},
+        {"Sensor & ADC", "Skala Loop 4-20mA", 3,
+         {"I terukur (mA)", "Range min", "Range max", ""},
+         {12.0, 0.0, 100.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return currentLoopScaling(in[0], in[1], in[2]); }},
 
         {"PCB Design", "Trace Width IPC-2221 (Ext)", 3,
          {"Arus (A)", "Kenaikan suhu (degC)", "Tebal Cu (oz)"},
@@ -875,6 +1002,17 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {25.0, 1.0, 50.0, 125.0}, false,
          [](const double* in, CircuitType, double) {
              return junctionTemperature(in[0], in[1], in[2], in[3]); }},
+
+        {"Power Elektronika", "Buck Duty Cycle", 3,
+         {"Vin (V)", "Vout (V)", "Vd diode (V)", ""},
+         {12.0, 5.0, 0.5, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return buckDutyCycle(in[0], in[1], in[2]); }},
+        {"Power Elektronika", "Boost Duty Cycle", 3,
+         {"Vin (V)", "Vout (V)", "Vd diode (V)", ""},
+         {5.0, 12.0, 0.5, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return boostDutyCycle(in[0], in[1], in[2]); }},
     };
     return specs;
 }

@@ -586,6 +586,70 @@ int main() {
         check(adcBitsIsInteger, "registry: ADC bits marked as integer input");
     }
 
+    // Fase 6: power elektronika dan sensor lanjutan.
+    {
+        using namespace Vektorix::ElectricalCalc;
+
+        // Buck: D = (5 + 0.5) / (12 + 0.5) = 0.44
+        auto buck = buckDutyCycle(12.0, 5.0, 0.5);
+        check(buck.success && std::abs(buck.value - 0.44) < 1e-12,
+              "buck: duty cycle 12V->5V");
+        check(!buckDutyCycle(5.0, 12.0, 0.5).success,
+              "buck: reject Vout >= Vin");
+
+        // Boost: D = 1 - (5 - 0.5) / (12 - 0.5) = 0.6087
+        auto boost = boostDutyCycle(5.0, 12.0, 0.5);
+        check(boost.success &&
+              std::abs(boost.value - (1.0 - 4.5 / 11.5)) < 1e-12,
+              "boost: duty cycle 5V->12V");
+        check(!boostDutyCycle(12.0, 5.0, 0.5).success,
+              "boost: reject Vout <= Vin");
+
+        // NTC: R = R0 harus menghasilkan tepat 25 degC
+        auto ntcRoom = ntcBeta(10000.0, 3950.0, 10000.0);
+        check(ntcRoom.success && std::abs(ntcRoom.value - 25.0) < 1e-6,
+              "ntc: R = R0 -> 25 degC");
+        auto ntcHot = ntcBeta(10000.0, 3950.0, 1000.0);
+        check(ntcHot.success && ntcHot.value > 80.0 && ntcHot.value < 95.0,
+              "ntc: 1k from 10k/3950 is ~88 degC");
+        check(!ntcBeta(0.0, 3950.0, 1000.0).success,
+              "ntc: reject zero R0");
+
+        // 4-20 mA scaling ke 0-100 %
+        check(std::abs(currentLoopScaling(12.0, 0.0, 100.0).value - 50.0) < 1e-12,
+              "loop: 12 mA -> 50 %");
+        check(std::abs(currentLoopScaling(20.0, 0.0, 100.0).value - 100.0) < 1e-12,
+              "loop: 20 mA -> 100 %");
+        check(std::abs(currentLoopScaling(4.0, 0.0, 100.0).value - 0.0) < 1e-12,
+              "loop: 4 mA -> 0 %");
+        check(currentLoopScaling(3.0, 0.0, 100.0).note.find("PERINGATAN") !=
+                  std::string::npos,
+              "loop: under-range warning");
+
+        // PT100
+        check(std::abs(pt100Temperature(100.0).value) < 1e-9,
+              "pt100: 100 Ohm -> 0 degC");
+        auto pt100Hot = pt100Temperature(138.5055);
+        check(pt100Hot.success && std::abs(pt100Hot.value - 100.0) < 0.05,
+              "pt100: 138.5055 Ohm -> 100 degC");
+        check(!pt100Temperature(0.0).success,
+              "pt100: reject zero resistance");
+
+        // Divider worst-case: nominal 12 * 4.7k / 14.7k
+        auto worst = dividerWorstCase(12.0, 10000.0, 4700.0, 1.0);
+        const double nominal = 12.0 * 4700.0 / 14700.0;
+        check(worst.success && std::abs(worst.value - nominal) < 1e-12,
+              "divider: worst-case nominal");
+        check(worst.note.find("min") != std::string::npos &&
+              worst.note.find("max") != std::string::npos,
+              "divider: worst-case range note");
+        check(!dividerWorstCase(12.0, 10000.0, 4700.0, 100.0).success,
+              "divider: reject tolerance >= 100%");
+
+        check(calculatorSpecs().size() >= 45,
+              "registry: 45+ calculators after phase 6");
+    }
+
     // Validasi Qalculate & Embedded Engine
     // 1. Parser Hexadecimal & Binary
     checkValue("0x10 + 5", 21.0);
