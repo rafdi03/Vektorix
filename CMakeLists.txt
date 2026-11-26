@@ -103,6 +103,7 @@ if(MINGW)
         -static-libgcc
         -static-libstdc++
         -static
+        -mwindows
     )
 endif()
 
