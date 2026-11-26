@@ -193,9 +193,18 @@ struct CalcResult {
     double value = 0.0;
     std::string unit;
     std::string formula;
+    std::string note;              // Info tambahan (mis. disipasi daya, margin)
+    bool showEngineering = true;   // Suhu tidak cocok dengan prefix SI
     bool success = false;
     std::string errorMsg;
 };
+
+// Format angka ringkas (maks. 10 digit signifikan) untuk teks formula/catatan.
+inline std::string fmtNumber(double value, int precision = 10) {
+    std::ostringstream oss;
+    oss << std::setprecision(precision) << std::defaultfloat << value;
+    return oss.str();
+}
 
 inline CalcResult makeResult(double value, const char* unit, const char* formula) {
     CalcResult res;
@@ -429,6 +438,17 @@ inline CalcResult batteryRuntime(double mah, double loadMa, double efficiencyPer
                       "t(h) = Q(mAh) / I(mA) x efisiensi(%) / 100");
 }
 
+// C-rate = arus / kapasitas (1C berarti habis dalam 1 jam).
+inline CalcResult batteryCRate(double currentMa, double capacityMah) {
+    if (currentMa < 0.0 || capacityMah <= 0.0)
+        return makeError("Arus >= 0 dan kapasitas > 0");
+    const double cRate = currentMa / capacityMah;
+    CalcResult res = makeResult(cRate, "C", "C = I(mA) / Q(mAh)");
+    if (cRate > 0.0)
+        res.note = "Runtime teoretis ~= " + fmtNumber(1.0 / cRate, 6) + " jam";
+    return res;
+}
+
 // --- Embedded / praktis ---------------------------------------------------
 
 inline CalcResult voltageDivider(double vin, double r1, double r2) {
@@ -458,6 +478,190 @@ inline CalcResult mwToDbm(double mw) {
                       "dBm = 10 x log10(P(mW))");
 }
 
+// --- Sensor & ADC ---------------------------------------------------------
+
+inline bool isWholeNumber(double v) {
+    return std::abs(v - std::round(v)) < 1e-9;
+}
+
+inline bool validAdcBits(double bits, int& n) {
+    if (!isWholeNumber(bits)) return false;
+    n = static_cast<int>(std::lround(bits));
+    return n >= 1 && n <= 32;
+}
+
+inline CalcResult adcResolution(double vRef, double bits) {
+    if (vRef <= 0.0) return makeError("V_ref harus lebih besar dari 0");
+    int n = 0;
+    if (!validAdcBits(bits, n)) return makeError("Jumlah bit harus bulat 1-32");
+    const double levels = std::pow(2.0, n) - 1.0;
+    CalcResult res = makeResult(vRef / levels, "V/LSB",
+                                "V_LSB = V_ref / (2^N - 1)");
+    res.note = "Jumlah level = " + fmtNumber(levels, 15) +
+               "; full-scale = " + fmtNumber(vRef) + " V";
+    return res;
+}
+
+inline CalcResult adcCodeToVolt(double code, double vRef, double bits) {
+    if (vRef <= 0.0) return makeError("V_ref harus lebih besar dari 0");
+    int n = 0;
+    if (!validAdcBits(bits, n)) return makeError("Jumlah bit harus bulat 1-32");
+    const double levels = std::pow(2.0, n) - 1.0;
+    if (code < 0.0 || code > levels)
+        return makeError("Kode ADC di luar rentang 0..(2^N - 1)");
+    CalcResult res = makeResult(code * vRef / levels, "V",
+                                "V = kode x V_ref / (2^N - 1)");
+    res.note = "Persentase full-scale = " +
+               fmtNumber(100.0 * code / levels, 6) + " %";
+    return res;
+}
+
+inline CalcResult adcDividerR1(double vInMax, double vAdcMax, double r2) {
+    if (vAdcMax <= 0.0 || r2 <= 0.0)
+        return makeError("V_adc_max dan R2 harus lebih besar dari 0");
+    if (vInMax <= vAdcMax)
+        return makeError("V_in_max harus lebih besar dari V_adc_max");
+    CalcResult res = makeResult(r2 * (vInMax / vAdcMax - 1.0), "Ohm",
+                                "R1 = R2 x (V_in_max / V_adc_max - 1)");
+    res.note = "Arus pembagi ~= " +
+               fmtNumber(1000.0 * vAdcMax / r2, 6) + " mA saat V_adc_max";
+    return res;
+}
+
+// V_drop dalam mV (mis. 50 mV), I_max dalam A.
+inline CalcResult shuntResistor(double vDropMv, double iMax) {
+    if (vDropMv <= 0.0 || iMax <= 0.0)
+        return makeError("V_drop dan I_max harus lebih besar dari 0");
+    const double vDrop = vDropMv / 1000.0;
+    CalcResult res = makeResult(vDrop / iMax, "Ohm",
+                                "R_shunt = V_drop / I_max");
+    const double power = vDrop * iMax;
+    res.note = "Disipasi = " + fmtNumber(power, 6) +
+               " W; pilih resistor minimal ~" +
+               fmtNumber(power * 2.0, 6) + " W";
+    return res;
+}
+
+// Loop arus industri 4-20 mA -> rentang tegangan pada R_load.
+inline CalcResult currentLoop420(double rLoad) {
+    if (rLoad <= 0.0) return makeError("R_load harus lebih besar dari 0");
+    CalcResult res = makeResult(0.020 * rLoad, "V",
+                                "V = I_loop x R_load (0.004 - 0.020 A)");
+    res.note = "Rentang 4-20 mA = " + fmtNumber(0.004 * rLoad, 6) + " V .. " +
+               fmtNumber(0.020 * rLoad, 6) + " V";
+    return res;
+}
+
+// Pull-up I2C maksimum: Rp_max = tr / (0.8473 x C_bus), tr dalam ns, C dalam pF.
+inline CalcResult i2cPullupMax(double trNs, double cBusPf) {
+    if (trNs <= 0.0 || cBusPf <= 0.0)
+        return makeError("Rise time dan C_bus harus lebih besar dari 0");
+    const double rKohm = (trNs / cBusPf) / 0.8473;
+    CalcResult res = makeResult(rKohm * 1000.0, "Ohm",
+                                "Rp_max = tr / (0.8473 x C_bus)");
+    res.note = "Rp_max = " + fmtNumber(rKohm, 6) +
+               " kOhm (tr " + fmtNumber(trNs, 6) + " ns, C_bus " +
+               fmtNumber(cBusPf, 6) + " pF)";
+    return res;
+}
+
+// --- PCB Design -----------------------------------------------------------
+
+// IPC-2221: A(mils^2) = (I / (k x dT^b))^(1/c), lebar = A / tebal tembaga.
+inline CalcResult ipcTraceWidth(double current, double tempRise,
+                                double copperOz, bool internalLayer) {
+    if (current <= 0.0 || tempRise <= 0.0 || copperOz <= 0.0)
+        return makeError("Arus, kenaikan suhu, dan tebal Cu harus > 0");
+    const double k = internalLayer ? 0.024 : 0.048;
+    const double b = 0.44;
+    const double c = 0.725;
+    const double areaMils2 =
+        std::pow(current / (k * std::pow(tempRise, b)), 1.0 / c);
+    const double thicknessMils = copperOz * 1.378;
+    const double widthMils = areaMils2 / thicknessMils;
+    CalcResult res = makeResult(widthMils * 0.0254, "mm",
+                                "W = [(I / (k x dT^0.44))^(1/0.725)] / (oz x 1.378)");
+    res.note = std::string(internalLayer ? "Internal" : "External") +
+               ": lebar minimum = " + fmtNumber(widthMils, 6) +
+               " mils; area = " + fmtNumber(areaMils2, 6) +
+               " mils^2; tebal Cu = " + fmtNumber(thicknessMils, 6) + " mils";
+    return res;
+}
+
+// Kapasitas arus via (barrel) dengan pendekatan IPC-2221.
+inline CalcResult viaCurrent(double diameterMm, double platingUm,
+                             double tempRise) {
+    if (diameterMm <= 0.0 || platingUm <= 0.0 || tempRise <= 0.0)
+        return makeError("Diameter, plating, dan dT harus > 0");
+    const double areaMm2 = std::numbers::pi * diameterMm * (platingUm / 1000.0);
+    const double areaMils2 = areaMm2 / 0.00064516;
+    const double iMax = 0.048 * std::pow(tempRise, 0.44) *
+                        std::pow(areaMils2, 0.725);
+    CalcResult res = makeResult(iMax, "A",
+                                "I_max = 0.048 x dT^0.44 x A_barrel^0.725");
+    res.note = "Area barrel = " + fmtNumber(areaMm2, 6) + " mm^2 (" +
+               fmtNumber(areaMils2, 6) + " mils^2)";
+    return res;
+}
+
+// Microstrip impedance (IPC-2141): Z0 = 87/sqrt(Er+1.41) x ln(5.98H/(0.8W+T)).
+inline CalcResult microstripZ0(double hMm, double wMm, double tMm, double er) {
+    if (hMm <= 0.0 || wMm <= 0.0 || tMm < 0.0)
+        return makeError("H dan W harus > 0, T tidak boleh negatif");
+    if (er <= 1.0) return makeError("Konstanta dielektrik (Er) harus > 1");
+    const double ratio = 5.98 * hMm / (0.8 * wMm + tMm);
+    if (ratio <= 0.0) return makeError("Geometri trace tidak valid");
+    const double z0 = (87.0 / std::sqrt(er + 1.41)) * std::log(ratio);
+    CalcResult res = makeResult(z0, "Ohm",
+                                "Z0 = 87/sqrt(Er+1.41) x ln(5.98H / (0.8W + T))");
+    const double wh = wMm / hMm;
+    res.note = "W/H = " + fmtNumber(wh, 4) +
+               (wh >= 0.1 && wh <= 2.0
+                    ? " (dalam rentang akurasi 0.1-2.0)"
+                    : " (di luar rentang akurasi 0.1-2.0, hasil perkiraan)");
+    return res;
+}
+
+// Resistansi trace tembaga + jatuh tegangan pada arus tertentu.
+inline CalcResult traceResistance(double lengthMm, double widthMm,
+                                  double copperOz, double currentA) {
+    if (lengthMm <= 0.0 || widthMm <= 0.0 || copperOz <= 0.0)
+        return makeError("Panjang, lebar, dan tebal Cu harus > 0");
+    if (currentA < 0.0) return makeError("Arus tidak boleh negatif");
+    constexpr double rho = 1.72e-8;   // Ohm.m (tembaga)
+    const double thicknessM = copperOz * 35e-6;
+    const double resistance = rho * (lengthMm / 1000.0) /
+                              ((widthMm / 1000.0) * thicknessM);
+    CalcResult res = makeResult(resistance, "Ohm",
+                                "R = rho x L / (W x t); rho = 1.72e-8 Ohm.m");
+    const double vDrop = currentA * resistance;
+    res.note = "Pada " + fmtNumber(currentA, 6) + " A: V_drop = " +
+               fmtNumber(vDrop * 1000.0, 6) + " mV, P = " +
+               fmtNumber(vDrop * currentA * 1000.0, 6) + " mW";
+    return res;
+}
+
+// --- Thermal --------------------------------------------------------------
+
+// Tj = Ta + P x Rth_JA; tjMax (opsional) untuk cek margin.
+inline CalcResult junctionTemperature(double tAmbient, double power,
+                                      double rthJa, double tjMax) {
+    if (power < 0.0) return makeError("Disipasi daya tidak boleh negatif");
+    if (rthJa <= 0.0) return makeError("Rth_JA harus lebih besar dari 0");
+    const double tj = tAmbient + power * rthJa;
+    CalcResult res = makeResult(tj, "degC", "Tj = Ta + (P x Rth_JA)");
+    res.showEngineering = false;
+    if (tjMax > 0.0) {
+        const double margin = tjMax - tj;
+        res.note = margin >= 0.0
+            ? "Margin ke Tj_max (" + fmtNumber(tjMax, 6) + " degC) = " +
+                  fmtNumber(margin, 4) + " degC (aman)"
+            : "MELEBIHI Tj_max (" + fmtNumber(tjMax, 6) + " degC) sebesar " +
+                  fmtNumber(-margin, 4) + " degC!";
+    }
+    return res;
+}
+
 // --- Registry untuk UI ----------------------------------------------------
 // Satu tempat untuk menambah kalkulator baru; main.cpp tidak perlu diubah.
 
@@ -465,10 +669,11 @@ struct CalculatorSpec {
     const char* group;
     const char* name;
     int inputCount;
-    const char* inputLabels[3];
-    double defaults[3];
+    const char* inputLabels[4];
+    double defaults[4];
     bool usesCircuit;
     CalcResult (*compute)(const double* in, CircuitType type, double pf);
+    bool integerInputs[4] = {false, false, false, false};
 };
 
 inline const std::vector<CalculatorSpec>& calculatorSpecs() {
@@ -580,6 +785,11 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {2000.0, 200.0, 85.0}, false,
          [](const double* in, CircuitType, double) {
              return batteryRuntime(in[0], in[1], in[2]); }},
+        {"Baterai & Energi", "Battery C-Rate", 2,
+         {"Arus (mA)", "Kapasitas (mAh)", "", ""},
+         {1000.0, 2000.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return batteryCRate(in[0], in[1]); }},
 
         {"Embedded", "Voltage Divider", 3,
          {"Vin (V)", "R1 (Ohm)", "R2 (Ohm)"},
@@ -599,6 +809,72 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {100.0, 0.0, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return mwToDbm(in[0]); }},
+
+        {"Sensor & ADC", "ADC Resolusi (LSB)", 2,
+         {"V_ref (V)", "Jumlah bit (N)", "", ""},
+         {3.3, 12.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return adcResolution(in[0], in[1]); },
+         {false, true, false, false}},
+        {"Sensor & ADC", "ADC Kode ke Volt", 3,
+         {"Kode ADC", "V_ref (V)", "Jumlah bit (N)", ""},
+         {2048.0, 3.3, 12.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return adcCodeToVolt(in[0], in[1], in[2]); },
+         {false, false, true, false}},
+        {"Sensor & ADC", "ADC Divider (R1)", 3,
+         {"V_in_max (V)", "V_adc_max (V)", "R2 (Ohm)", ""},
+         {12.0, 3.3, 1000.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return adcDividerR1(in[0], in[1], in[2]); }},
+        {"Sensor & ADC", "Shunt Resistor", 2,
+         {"V_drop (mV)", "I_max (A)", "", ""},
+         {50.0, 2.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return shuntResistor(in[0], in[1]); }},
+        {"Sensor & ADC", "Loop 4-20mA ke Volt", 1,
+         {"R_load (Ohm)", "", "", ""},
+         {250.0, 0.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return currentLoop420(in[0]); }},
+        {"Sensor & ADC", "I2C Pull-up (max)", 2,
+         {"Rise time tr (ns)", "C_bus (pF)", "", ""},
+         {300.0, 200.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return i2cPullupMax(in[0], in[1]); }},
+
+        {"PCB Design", "Trace Width IPC-2221 (Ext)", 3,
+         {"Arus (A)", "Kenaikan suhu (degC)", "Tebal Cu (oz)"},
+         {2.0, 10.0, 1.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return ipcTraceWidth(in[0], in[1], in[2], false); }},
+        {"PCB Design", "Trace Width IPC-2221 (Int)", 3,
+         {"Arus (A)", "Kenaikan suhu (degC)", "Tebal Cu (oz)"},
+         {2.0, 10.0, 1.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return ipcTraceWidth(in[0], in[1], in[2], true); }},
+        {"PCB Design", "Kapasitas Arus Via", 3,
+         {"Diameter via (mm)", "Plating (um)", "Kenaikan suhu (degC)"},
+         {0.3, 25.0, 10.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return viaCurrent(in[0], in[1], in[2]); }},
+        {"PCB Design", "Microstrip Impedance (Z0)", 4,
+         {"Tebal dielektrik H (mm)", "Lebar trace W (mm)", "Tebal Cu T (mm)",
+          "Konstanta Er"},
+         {0.2, 0.36, 0.035, 4.4}, false,
+         [](const double* in, CircuitType, double) {
+             return microstripZ0(in[0], in[1], in[2], in[3]); }},
+        {"PCB Design", "Resistansi Trace", 4,
+         {"Panjang L (mm)", "Lebar W (mm)", "Tebal Cu (oz)", "Arus (A)"},
+         {100.0, 1.0, 1.0, 1.0}, false,
+         [](const double* in, CircuitType, double) {
+             return traceResistance(in[0], in[1], in[2], in[3]); }},
+
+        {"Thermal", "Junction Temperature (Tj)", 4,
+         {"Ta (degC)", "Disipasi P (W)", "Rth_JA (degC/W)", "Tj_max (degC)"},
+         {25.0, 1.0, 50.0, 125.0}, false,
+         [](const double* in, CircuitType, double) {
+             return junctionTemperature(in[0], in[1], in[2], in[3]); }},
     };
     return specs;
 }

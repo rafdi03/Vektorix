@@ -1635,10 +1635,10 @@ int main() {
                 static CalcResult lastResult;
 
                 if (!calcValuesReady) {
-                    calcValues.assign(specs.size() * 3, 0.0);
+                    calcValues.assign(specs.size() * 4, 0.0);
                     for (std::size_t i = 0; i < specs.size(); ++i)
-                        for (int k = 0; k < 3; ++k)
-                            calcValues[i * 3 + k] = specs[i].defaults[k];
+                        for (int k = 0; k < 4; ++k)
+                            calcValues[i * 4 + k] = specs[i].defaults[k];
                     calcValuesReady = true;
                 }
                 if (selectedCalc < 0 || selectedCalc >= (int)specs.size())
@@ -1672,12 +1672,21 @@ int main() {
                 ImGui::TextDisabled("%s", specs[selectedCalc].group);
 
                 const CalculatorSpec& spec = specs[selectedCalc];
-                double* values = calcValues.data() + selectedCalc * 3;
+                double* values = calcValues.data() + selectedCalc * 4;
                 for (int i = 0; i < spec.inputCount; ++i) {
-                    if (i > 0) ImGui::SameLine();
+                    if (i > 0 && !(spec.inputCount >= 4 && i % 2 == 0))
+                        ImGui::SameLine();
                     ImGui::SetNextItemWidth(170.0f * uiScale);
-                    ImGui::InputDouble(spec.inputLabels[i], &values[i],
-                                       0.0, 0.0, "%.10g");
+                    if (spec.integerInputs[i]) {
+                        int intValue = static_cast<int>(std::lround(values[i]));
+                        if (ImGui::InputInt(spec.inputLabels[i], &intValue)) {
+                            values[i] = static_cast<double>(intValue);
+                            resultIndex = -1;
+                        }
+                    } else {
+                        ImGui::InputDouble(spec.inputLabels[i], &values[i],
+                                           0.0, 0.0, "%.10g");
+                    }
                 }
 
                 if (spec.usesCircuit) {
@@ -1711,10 +1720,16 @@ int main() {
                                            lastResult.unit.c_str());
                         ImGui::TextDisabled("Rumus: %s",
                                             lastResult.formula.c_str());
-                        ImGui::TextDisabled(
-                            "Engineering: %s",
-                            Vektorix::ElectricalEngine::toEngineeringString(
-                                lastResult.value, lastResult.unit).c_str());
+                        if (!lastResult.note.empty()) {
+                            ImGui::TextDisabled("Catatan: %s",
+                                                lastResult.note.c_str());
+                        }
+                        if (lastResult.showEngineering) {
+                            ImGui::TextDisabled(
+                                "Engineering: %s",
+                                Vektorix::ElectricalEngine::toEngineeringString(
+                                    lastResult.value, lastResult.unit).c_str());
+                        }
                     } else {
                         ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
                                            "Error: %s",

@@ -486,6 +486,106 @@ int main() {
               "elektrikal: registry has 30+ calculators");
     }
 
+    // Fase 5: sensor/ADC, PCB design, dan thermal.
+    {
+        using namespace Vektorix::ElectricalCalc;
+
+        // 12-bit, Vref 3.3 V -> 3.3 / 4095 = 0.00080586 V/LSB
+        auto lsb = adcResolution(3.3, 12.0);
+        check(lsb.success && std::abs(lsb.value - 3.3 / 4095.0) < 1e-12,
+              "adc: resolution 12-bit 3.3V");
+        check(!adcResolution(3.3, 0.0).success,
+              "adc: reject zero bits");
+
+        auto code = adcCodeToVolt(2048.0, 3.3, 12.0);
+        check(code.success &&
+              std::abs(code.value - 2048.0 * 3.3 / 4095.0) < 1e-9,
+              "adc: code to voltage");
+        check(!adcCodeToVolt(5000.0, 3.3, 12.0).success,
+              "adc: reject code out of range");
+
+        // R1 = 1000 * (12 / 3.3 - 1) = 2636.36 Ohm
+        auto dividerR1 = adcDividerR1(12.0, 3.3, 1000.0);
+        check(dividerR1.success &&
+              std::abs(dividerR1.value - 2636.363636) < 1e-5,
+              "adc: divider R1");
+        check(!adcDividerR1(3.3, 5.0, 1000.0).success,
+              "adc: reject Vin <= Vadc");
+
+        // 50 mV / 2 A = 25 mOhm, disipasi 0.1 W
+        auto shunt = shuntResistor(50.0, 2.0);
+        check(shunt.success && std::abs(shunt.value - 0.025) < 1e-12,
+              "shunt: 50mV at 2A = 25 mOhm");
+        check(shunt.note.find("0.1") != std::string::npos,
+              "shunt: dissipation note");
+
+        auto loop = currentLoop420(250.0);
+        check(loop.success && std::abs(loop.value - 5.0) < 1e-12,
+              "sensor: 4-20mA into 250 Ohm = 5 V");
+        check(loop.note.find("1 V") != std::string::npos,
+              "sensor: 4-20mA lower bound note");
+
+        // Rp_max = 300 ns / (0.8473 * 200 pF) = 1.7703 kOhm
+        auto i2c = i2cPullupMax(300.0, 200.0);
+        check(i2c.success && std::abs(i2c.value - 1770.33) < 0.2,
+              "i2c: max pull-up");
+
+        // IPC-2221: 2 A, 10 degC, 1 oz eksternal ~= 0.78 mm
+        auto traceExt = ipcTraceWidth(2.0, 10.0, 1.0, false);
+        check(traceExt.success && traceExt.value > 0.74 &&
+              traceExt.value < 0.82,
+              "pcb: IPC-2221 external trace width");
+        auto traceInt = ipcTraceWidth(2.0, 10.0, 1.0, true);
+        check(traceInt.success && traceInt.value > traceExt.value * 1.9,
+              "pcb: inner layer needs ~2x width");
+        check(!ipcTraceWidth(0.0, 10.0, 1.0, false).success,
+              "pcb: reject zero current");
+
+        // 0.3 mm via, 25 um plating, dT 10 -> ~1.8 A
+        auto via = viaCurrent(0.3, 25.0, 10.0);
+        check(via.success && via.value > 1.7 && via.value < 1.9,
+              "pcb: via current capacity");
+
+        // 50 Ohm microstrip ~= 0.2/0.36/0.035 mm on Er 4.4
+        auto z0 = microstripZ0(0.2, 0.36, 0.035, 4.4);
+        check(z0.success && z0.value > 45.0 && z0.value < 50.0,
+              "pcb: microstrip impedance");
+        check(!microstripZ0(0.2, 0.36, 0.035, 1.0).success,
+              "pcb: reject Er <= 1");
+
+        // 100 mm x 1 mm, 1 oz -> 49.14 mOhm
+        auto traceR = traceResistance(100.0, 1.0, 1.0, 1.0);
+        check(traceR.success &&
+              std::abs(traceR.value - 1.72e-8 * 0.1 / (0.001 * 35e-6)) < 1e-9,
+              "pcb: copper trace resistance");
+
+        auto tj = junctionTemperature(25.0, 1.0, 50.0, 125.0);
+        check(tj.success && std::abs(tj.value - 75.0) < 1e-12,
+              "thermal: junction temperature");
+        check(tj.note.find("aman") != std::string::npos,
+              "thermal: margin note when safe");
+        auto tjHot = junctionTemperature(25.0, 3.0, 50.0, 125.0);
+        check(tjHot.value == 175.0 &&
+              tjHot.note.find("MELEBIHI") != std::string::npos,
+              "thermal: over-temperature warning");
+
+        auto cRate = batteryCRate(1000.0, 2000.0);
+        check(cRate.success && std::abs(cRate.value - 0.5) < 1e-12,
+              "battery: C-rate");
+        check(cRate.note.find("2") != std::string::npos,
+              "battery: C-rate runtime note");
+
+        // Registry: >= 40 kalkulator dan flag input integer untuk bit ADC.
+        check(calculatorSpecs().size() >= 40,
+              "registry: 40+ calculators after phase 5");
+        bool adcBitsIsInteger = false;
+        for (const auto& spec : calculatorSpecs()) {
+            if (std::string(spec.name) == "ADC Resolusi (LSB)")
+                adcBitsIsInteger = spec.integerInputs[1];
+        }
+        check(adcBitsIsInteger, "registry: ADC bits marked as integer input");
+    }
+
     // Validasi Qalculate & Embedded Engine
     // 1. Parser Hexadecimal & Binary
     checkValue("0x10 + 5", 21.0);
