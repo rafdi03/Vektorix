@@ -818,6 +818,52 @@ int main() {
               "registry: 62+ calculators after phase 10");
     }
 
+    // Fase 11: filter RC, EMA, dan PID.
+    {
+        using namespace Vektorix::ElectricalCalc;
+
+        // R 10k, C 100 nF -> fc = 159.1549 Hz
+        auto lpf = rcLowPassFilter(10000.0, 100000.0);
+        check(lpf.success && std::abs(lpf.value - 159.154943) < 1e-3,
+              "filter: RC low-pass cutoff 10k/100nF");
+        check(!rcLowPassFilter(0.0, 100000.0).success,
+              "filter: reject zero resistance");
+
+        // alpha = 1 / (10 + 1)
+        auto ema = emaAlpha(10.0, 1.0);
+        check(ema.success && std::abs(ema.value - 1.0 / 11.0) < 1e-12,
+              "ema: alpha for RC 10ms / Ts 1ms");
+        check(!emaAlpha(10.0, 0.0).success,
+              "ema: reject zero sampling time");
+
+        // Ku 10, Tu 2 -> Kp 6, Ti 1, Td 0.25
+        auto zn = pidZieglerNichols(10.0, 2.0);
+        check(zn.success && std::abs(zn.value - 6.0) < 1e-12,
+              "pid: Ziegler-Nichols Kp");
+        check(zn.note.find("Ti = 1") != std::string::npos,
+              "pid: ZN Ti note");
+        check(zn.note.find("Td = 0.25") != std::string::npos,
+              "pid: ZN Td note");
+        check(!pidZieglerNichols(0.0, 2.0).success,
+              "pid: reject zero Ku");
+
+        // Ki = 6 * 0.01 / 1 = 0.06, Kd = 6 * 0.25 / 0.01 = 150
+        auto disc = pidDiscrete(6.0, 1.0, 0.25, 10.0);
+        check(disc.success && std::abs(disc.value - 6.0) < 1e-12,
+              "pid: discrete Kp passthrough");
+        check(disc.note.find("Ki = 0.06") != std::string::npos,
+              "pid: discrete Ki");
+        check(disc.note.find("Kd = 150") != std::string::npos,
+              "pid: discrete Kd");
+        check(pidDiscrete(6.0, 1.0, 0.0, 10.0).success,
+              "pid: Td = 0 allowed");
+        check(!pidDiscrete(6.0, 0.0, 0.25, 10.0).success,
+              "pid: reject zero Ti");
+
+        check(calculatorSpecs().size() >= 66,
+              "registry: 66+ calculators after phase 11");
+    }
+
     // Validasi Qalculate & Embedded Engine
     // 1. Parser Hexadecimal & Binary
     checkValue("0x10 + 5", 21.0);

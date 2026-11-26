@@ -999,6 +999,63 @@ inline CalcResult timerInputCapture(double clkMhz, double prescaler,
     return res;
 }
 
+// --- Filter & kontrol -----------------------------------------------------
+
+// RC low-pass: fc = 1 / (2 pi R C); C dalam pF.
+inline CalcResult rcLowPassFilter(double resistance, double capacitancePf) {
+    if (resistance <= 0.0 || capacitancePf <= 0.0)
+        return makeError("Resistansi dan kapasitansi harus > 0");
+    const double capFarad = capacitancePf * 1e-12;
+    const double fcHz = 1.0 / (2.0 * std::numbers::pi * resistance * capFarad);
+    CalcResult res = makeResult(fcHz, "Hz", "fc = 1 / (2 pi x R x C)");
+    res.note = "Tempatkan di depan pin ADC untuk anti-aliasing; "
+               "pastikan fc < fsampling / 2";
+    return res;
+}
+
+// EMA (firmware): alpha = dt / (RC + dt).
+inline CalcResult emaAlpha(double rcTimeMs, double samplingTimeMs) {
+    if (rcTimeMs <= 0.0 || samplingTimeMs <= 0.0)
+        return makeError("RC time dan sampling time harus > 0");
+    const double alpha = samplingTimeMs / (rcTimeMs + samplingTimeMs);
+    CalcResult res = makeResult(alpha, "alpha", "alpha = dt / (RC + dt)");
+    res.showEngineering = false;
+    res.note = "Firmware: filtered = (alpha x new) + ((1 - alpha) x old); "
+               "alpha kecil = filter lebih kuat (lebih lambat)";
+    return res;
+}
+
+// Ziegler-Nichols (closed-loop) untuk PID: Kp = 0.6 Ku, Ti = 0.5 Tu, Td = 0.125 Tu.
+inline CalcResult pidZieglerNichols(double ku, double tu) {
+    if (ku <= 0.0 || tu <= 0.0)
+        return makeError("Ku dan Tu harus lebih besar dari 0");
+    const double kp = 0.6 * ku;
+    const double ti = 0.5 * tu;
+    const double td = 0.125 * tu;
+    CalcResult res = makeResult(kp, "Kp",
+                                "Kp = 0.6 x Ku, Ti = 0.5 x Tu, Td = 0.125 x Tu");
+    res.showEngineering = false;
+    res.note = "Ti = " + fmtNumber(ti, 8) + ", Td = " + fmtNumber(td, 8) +
+               "; jadikan titik awal lalu fine-tune manual";
+    return res;
+}
+
+// PID diskrit: Ki = Kp x Ts / Ti, Kd = Kp x Td / Ts (Ts dalam ms).
+inline CalcResult pidDiscrete(double kp, double ti, double td,
+                              double samplingTimeMs) {
+    if (kp <= 0.0 || ti <= 0.0 || td < 0.0 || samplingTimeMs <= 0.0)
+        return makeError("Input PID tidak valid (Kp, Ti, Ts > 0; Td >= 0)");
+    const double ts = samplingTimeMs / 1000.0;
+    const double ki = kp * ts / ti;
+    const double kd = kp * td / ts;
+    CalcResult res = makeResult(kp, "Kp",
+                                "Ki = Kp x Ts / Ti, Kd = Kp x Td / Ts");
+    res.showEngineering = false;
+    res.note = "Kp = " + fmtNumber(kp, 8) + "\nKi = " + fmtNumber(ki, 8) +
+               "\nKd = " + fmtNumber(kd, 8);
+    return res;
+}
+
 // --- Registry untuk UI ----------------------------------------------------
 // Satu tempat untuk menambah kalkulator baru; main.cpp tidak perlu diubah.
 
@@ -1166,6 +1223,16 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          [](const double* in, CircuitType, double) {
              return timerInputCapture(in[0], in[1], in[2], in[3]); },
          {false, true, true, true}},
+        {"Embedded", "RC Low-Pass Filter", 2,
+         {"Resistansi (Ohm)", "Kapasitansi (pF)", "", ""},
+         {10000.0, 100000.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return rcLowPassFilter(in[0], in[1]); }},
+        {"Embedded", "EMA Filter Alpha", 2,
+         {"RC time (ms)", "Sampling (ms)", "", ""},
+         {10.0, 1.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return emaAlpha(in[0], in[1]); }},
 
         {"Sensor & ADC", "ADC Resolusi (LSB)", 2,
          {"V_ref (V)", "Jumlah bit (N)", "", ""},
@@ -1314,6 +1381,17 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {12.0, 1.0, 5.0, 2.0}, false,
          [](const double* in, CircuitType, double) {
              return converterEfficiency(in[0], in[1], in[2], in[3]); }},
+
+        {"Control System", "Tuning PID (Ziegler-Nichols)", 2,
+         {"Ku", "Tu (detik)", "", ""},
+         {10.0, 2.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return pidZieglerNichols(in[0], in[1]); }},
+        {"Control System", "Discrete PID Coefficients", 4,
+         {"Kp", "Ti (detik)", "Td (detik)", "Ts (ms)"},
+         {6.0, 1.0, 0.25, 10.0}, false,
+         [](const double* in, CircuitType, double) {
+             return pidDiscrete(in[0], in[1], in[2], in[3]); }},
     };
     return specs;
 }
