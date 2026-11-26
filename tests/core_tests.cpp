@@ -20,6 +20,8 @@
 #include <limits>
 #include <numbers>
 #include <fstream>
+#include <map>
+#include <sstream>
 #include <filesystem>
 #include <stdexcept>
 #include <string>
@@ -1500,6 +1502,43 @@ int main() {
         } catch (...) {
             // Stack overflow acceptable
         }
+    }
+
+    // Tier 4: Golden Snapshot regression test.
+    {
+        std::ifstream gf("tests/golden_snapshot.txt");
+        if (!gf) gf.open("../tests/golden_snapshot.txt");
+        if (!gf) gf.open("golden_snapshot.txt");
+            std::map<std::string, const Vektorix::ElectricalCalc::CalculatorSpec*> gdisp;
+            for (const auto& s : Vektorix::ElectricalCalc::calculatorSpecs())
+                gdisp[s.name] = &s;
+            std::string gline;
+            int gtotal = 0, gbad = 0;
+            while (std::getline(gf, gline)) {
+                if (gline.empty() || gline[0] == '#') continue;
+                std::stringstream gss(gline);
+                std::vector<std::string> gc;
+                std::string cell;
+                while (std::getline(gss, cell, '|')) gc.push_back(cell);
+                if (gc.size() < 8) continue;
+                std::string gname = gc[0];
+                int gn = 0;
+                double gin[5] = {0,0,0,0,0};
+                double gexp = 0.0;
+                try {
+                    gn = std::stoi(gc[1]);
+                    for (int i = 0; i < 5; ++i) gin[i] = std::stod(gc[2 + i]);
+                    gexp = std::stod(gc[7]);
+                } catch (...) { continue; }
+                auto git = gdisp.find(gname);
+                if (git == gdisp.end()) continue;
+                auto gr = git->second->compute(gin, Vektorix::ElectricalCalc::CircuitType::DC, 1.0);
+                ++gtotal;
+                if (!gr.success || !std::isfinite(gr.value)) { ++gbad; continue; }
+                double rel = (std::abs(gexp) < 1e-15) ? std::abs(gr.value - gexp) : std::abs((gr.value - gexp) / gexp);
+                if (rel > 1e-9) { ++gbad; if (gbad < 10) std::cerr << "GOLDEN MISMATCH: " << gname << " got " << gr.value << " exp " << gexp << "\n"; }
+            }
+            check(gbad == 0, "golden: snapshot regression (bad=" + std::to_string(gbad) + "/" + std::to_string(gtotal) + ")");
     }
 
     if (failures != 0) {
