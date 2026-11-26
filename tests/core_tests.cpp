@@ -922,8 +922,8 @@ int main() {
         check(!diffPairImpedance(50.0, 0.0, 0.2).success,
               "diff pair: reject zero spacing");
 
-        check(calculatorSpecs().size() >= 71,
-              "registry: 71+ calculators after phase 13");
+        check(calculatorSpecs().size() >= 76,
+              "registry: 76+ calculators final");
     }
 
     // Validasi Qalculate & Embedded Engine
