@@ -1635,6 +1635,17 @@ int main() {
                 static CalcResult lastResult;
                 static double copyFeedbackUntil = -1.0;
                 static std::vector<std::pair<std::string, std::string>> calcHistory;
+                static std::vector<int> favoriteCalcs;
+                auto isFavorite = [&](int idx) -> bool {
+                    for (int f : favoriteCalcs) if (f == idx) return true;
+                    return false;
+                };
+                auto toggleFavorite = [&](int idx) {
+                    for (size_t i = 0; i < favoriteCalcs.size(); ++i) {
+                        if (favoriteCalcs[i] == idx) { favoriteCalcs.erase(favoriteCalcs.begin() + i); return; }
+                    }
+                    favoriteCalcs.push_back(idx);
+                };
 
                 if (!calcValuesReady) {
                     constexpr int stride = kMaxCalculatorInputs;
@@ -1655,6 +1666,20 @@ int main() {
 
                 ImGui::SetNextItemWidth(380.0f * uiScale);
                 if (ImGui::BeginCombo("Kalkulator", specs[selectedCalc].name)) {
+                    if (!favoriteCalcs.empty()) {
+                        ImGui::TextDisabled("Favorit");
+                        for (int idx : favoriteCalcs) {
+                            if (idx < 0 || idx >= (int)specs.size()) continue;
+                            const bool sel = (selectedCalc == idx);
+                            if (ImGui::Selectable(specs[idx].name, sel)) {
+                                selectedCalc = idx;
+                                resultIndex = -1;
+                            }
+                            if (sel) ImGui::SetItemDefaultFocus();
+                        }
+                        ImGui::Separator();
+                    }
+                    ImGui::TextDisabled("Semua Kalkulator");
                     const char* currentGroup = nullptr;
                     for (int i = 0; i < (int)specs.size(); ++i) {
                         if (!currentGroup ||
@@ -1670,6 +1695,14 @@ int main() {
                         if (isSelected) ImGui::SetItemDefaultFocus();
                     }
                     ImGui::EndCombo();
+                }
+                ImGui::SameLine();
+                const char* starLabel = isFavorite(selectedCalc) ? "*" : "o";
+                if (ImGui::Button(starLabel, ImVec2(24.0f * uiScale, 0))) {
+                    toggleFavorite(selectedCalc);
+                }
+                if (ImGui::IsItemHovered()) {
+                    ImGui::SetTooltip(isFavorite(selectedCalc) ? "Hapus dari Favorit" : "Tambah ke Favorit");
                 }
                 ImGui::SameLine();
                 ImGui::TextDisabled("%s", specs[selectedCalc].group);
