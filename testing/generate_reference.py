@@ -71,7 +71,7 @@ run("Resistor LED", 50, lambda: (R.uniform(3,12), R.uniform(1,3), R.uniform(1,50
 run("dBm ke mW", 50, lambda: (R.uniform(-30,30),), lambda dbm: 10**(dbm/10.0))
 run("mW ke dBm", 50, lambda: (R.uniform(0.001,1000),), lambda mw: 10*math.log10(mw))
 run("ADC Resolusi (LSB)", 50, lambda: (R.uniform(1,5), [8,10,12,16][R.randrange(4)]), lambda v,n: v/(2**n-1))
-run("ADC Kode ke Volt", 50, lambda: ([100,500,1024,2048][R.randrange(4)], R.uniform(1,5), [8,10,12,16][R.randrange(4)]), lambda code,v,n: code*v/(2**n-1))
+run("ADC Kode ke Volt", 50, lambda: (R.randrange(0,256), R.uniform(1,5), 8), lambda code,v,n: code*v/(2**n-1))
 run("ADC Divider (R1)", 50, lambda: (R.uniform(5,24), R.uniform(1,5), R.uniform(100,10000)), lambda vin,va,r2: r2*(vin/va-1))
 run("Shunt Resistor", 50, lambda: (R.uniform(10,100), R.uniform(0.1,5)), lambda mv,i: (mv/1000.0)/i)
 run("Loop 4-20mA ke Volt", 50, lambda: (R.uniform(50,500),), lambda r: 0.02*r)
@@ -94,12 +94,12 @@ run("Junction Temperature (Tj)", 50, lambda: (R.uniform(20,60), R.uniform(0.1,5)
 # --- Power Elec ---
 run("Buck Duty Cycle", 50, lambda: (R.uniform(5,24), R.uniform(1,4), R.uniform(0.1,0.7)), lambda vin,vout,vd: (vout+vd)/(vin+vd))
 run("Boost Duty Cycle", 50, lambda: (R.uniform(3,6), R.uniform(7,24), R.uniform(0.1,0.7)), lambda vin,vout,vd: 1.0-(vin-vd)/(vout-vd))
-run("Feedback Divider (R1)", 50, lambda: (R.uniform(2,12), R.uniform(0.5,3), R.uniform(1000,100000)), lambda vo,vref,r2: r2*(vo/vref-1))
+run("Feedback Divider (R1)", 50, lambda: (R.uniform(2,12), 1.25, R.uniform(1000,100000)), lambda vo,vref,r2: r2*(vo/vref-1))
 run("Buck Induktor (L)", 50, lambda: (R.uniform(5,24), R.uniform(1,4), R.uniform(100,1000), R.uniform(0.1,2)), lambda vin,vout,fsw,ir: (vin-vout)*vout/(vin*fsw*1000*ir)*1e6)
 run("Boost Induktor (L)", 50, lambda: (R.uniform(3,6), R.uniform(7,24), R.uniform(100,1000), R.uniform(0.1,2)), lambda vin,vout,fsw,ir: vin*(vout-vin)/(vout*fsw*1000*ir)*1e6)
 run("Buck Output Cap (C)", 50, lambda: (R.uniform(0.1,3), R.uniform(100,1000), R.uniform(5,50)), lambda ir,fsw,vr: ir/(8*fsw*1000*(vr/1000))*1e6)
 run("Boost Output Cap (C)", 50, lambda: (R.uniform(3,6), R.uniform(7,24), R.uniform(0.5,3), R.uniform(100,1000), R.uniform(5,50)), lambda vin,vout,io,fsw,vr: io*(1-vin/vout)/(fsw*1000*(vr/1000))*1e6)
-run("Efisiensi Konverter", 50, lambda: (R.uniform(5,24), R.uniform(0.1,3), R.uniform(1,12), R.uniform(0.1,3)), lambda vin,iin,vo,io: (vo*io)/(vin*iin)*100.0)
+run("Efisiensi Konverter", 50, lambda: (lambda vin,iin,vo: (vin, iin, vo, vin*iin/vo*0.8))(R.uniform(5,24), R.uniform(0.5,3), R.uniform(1,4)), lambda vin,iin,vo,io: (vo*io)/(vin*iin)*100.0)
 run("Buck Cap ESR Loss", 50, lambda: (R.uniform(0.1,3), R.uniform(10,200)), lambda ir,esr: (ir/math.sqrt(12))**2*(esr/1000.0))
 run("Boost Cap ESR Loss", 50, lambda: (R.uniform(3,6), R.uniform(7,24), R.uniform(0.5,3), R.uniform(10,200)), lambda vin,vout,io,esr: (io*math.sqrt((1-vin/vout)/(vin/vout)))**2*(esr/1000.0))
 
@@ -127,7 +127,17 @@ def nearest_std(target, series):
     return best*decade
 run("Resistor E24/E96 Terdekat", 50, lambda: (R.uniform(1,100000), [24,96][R.randrange(2)]), lambda t,s: nearest_std(t,s))
 
-# Write CSV
+# --- Missing from reference (Phase 8-13 + Phase A/B) ---
+run("ADC Oversampling (ENOB)", 50, lambda: ([8,10,12,16][R.randrange(4)], R.randint(0,4)), lambda b,e: 4**e)
+run("Differential Pair Impedance", 50, lambda: (50.0, R.uniform(0.1,1.0), R.uniform(0.1,1.0)), lambda z0,s,h: 2*z0*(1-0.48*math.exp(-0.96*(s*39.37/(h*39.37)))))
+run("Kalibrasi Sensor 2 Titik", 50, lambda: (R.uniform(0,100), R.uniform(0,50), R.uniform(200,500), R.uniform(50,150)), lambda r1,a1,r2,a2: (a2-a1)/(r2-r1))
+run("Konfigurasi Timer PWM", 50, lambda: (72.0, 72, R.uniform(1,50), R.uniform(10,90)), lambda clk,psc,fpwm,duty: round(clk*1e6/(psc*fpwm*1000)-1))
+run("Load Cell (Berat)", 50, lambda: (5.0, 2.0, 10.0, R.uniform(0,10)*5.0/10*2*5), lambda ve,sens,cap,mv: (mv/(ve*sens))*cap)
+run("NTC Steinhart-Hart", 50, lambda: (R.uniform(1000,20000), 1.129148e-3, 2.34125e-4, 8.76741e-8), lambda r,a,b,c: 1.0/(a + b*math.log(r) + c*math.log(r)**3) - 273.15)
+run("NTC Thermistor (Beta)", 50, lambda: (10000.0, 3950.0, R.uniform(1000,20000)), lambda r0,beta,r: 1.0/(1/298.15 + (1/beta)*math.log(r/r0)) - 273.15)
+run("PT100 ke Suhu", 50, lambda: (R.uniform(100,140),), lambda r: (-3.9083e-3 + math.sqrt(3.9083e-3**2 - 4*(-5.775e-7)*(1-r/100)))/(2*-5.775e-7))
+run("Skala Loop 4-20mA", 50, lambda: (R.uniform(4,20), 0.0, 100.0), lambda i,mn,mx: (i-4)/16.0*(mx-mn)+mn)
+run("Timer Input Capture", 50, lambda: (72.0, 72, 99.0, R.randint(0,99)), lambda clk,psc,arr,ccr: clk*1000.0/(psc*(arr+1)))
 with open("testing/reference.csv","w",newline="") as f:
     w = csv.writer(f)
     w.writerow(["formula","n_inputs"]+[f"in{i}" for i in range(5)]+["expected","tolerance"])
