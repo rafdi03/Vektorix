@@ -1634,6 +1634,7 @@ int main() {
                 static int resultIndex = -1;
                 static CalcResult lastResult;
                 static double copyFeedbackUntil = -1.0;
+                static std::vector<std::pair<std::string, std::string>> calcHistory;
 
                 if (!calcValuesReady) {
                     constexpr int stride = kMaxCalculatorInputs;
@@ -1712,6 +1713,12 @@ int main() {
                         static_cast<CircuitType>(circuitTypeInt);
                     lastResult = spec.compute(values, circuitType, powerFactor);
                     resultIndex = selectedCalc;
+                    if (lastResult.success) {
+                        calcHistory.push_back({ spec.name,
+                            Vektorix::ElectricalCalc::fmtNumber(lastResult.value) +
+                            " " + lastResult.unit });
+                        if (calcHistory.size() > 50) calcHistory.erase(calcHistory.begin());
+                    }
                 }
 
                 if (resultIndex == selectedCalc) {
@@ -1722,13 +1729,30 @@ int main() {
                                            "%.10g %s", lastResult.value,
                                            lastResult.unit.c_str());
                         ImGui::SameLine();
-                        if (ImGui::Button("Copy Hasil")) {
-                            const std::string clipText =
-                                Vektorix::ElectricalCalc::fmtNumber(
-                                    lastResult.value) +
+                        if (ImGui::Button("Copy Hasil")) ImGui::OpenPopup("CopyMenuElec");
+                        if (ImGui::BeginPopup("CopyMenuElec")) {
+                            const std::string plainText =
+                                Vektorix::ElectricalCalc::fmtNumber(lastResult.value) +
                                 " " + lastResult.unit;
-                            ImGui::SetClipboardText(clipText.c_str());
-                            copyFeedbackUntil = ImGui::GetTime() + 1.5;
+                            if (ImGui::MenuItem("Copy Teks Biasa")) {
+                                ImGui::SetClipboardText(plainText.c_str());
+                                copyFeedbackUntil = ImGui::GetTime() + 1.5;
+                            }
+                            if (ImGui::MenuItem("Copy Format C/C++")) {
+                                std::string code = "const double result = " +
+                                    std::to_string(lastResult.value) + "; // " +
+                                    lastResult.unit;
+                                ImGui::SetClipboardText(code.c_str());
+                                copyFeedbackUntil = ImGui::GetTime() + 1.5;
+                            }
+                            if (ImGui::MenuItem("Copy Format Python")) {
+                                std::string code = "result = " +
+                                    std::to_string(lastResult.value) + "  # " +
+                                    lastResult.unit;
+                                ImGui::SetClipboardText(code.c_str());
+                                copyFeedbackUntil = ImGui::GetTime() + 1.5;
+                            }
+                            ImGui::EndPopup();
                         }
                         if (ImGui::GetTime() < copyFeedbackUntil) {
                             ImGui::SameLine();
@@ -1751,6 +1775,17 @@ int main() {
                         ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
                                            "Error: %s",
                                            lastResult.errorMsg.c_str());
+                    }
+                }
+
+                ImGui::Spacing();
+                if (ImGui::CollapsingHeader("Riwayat Perhitungan")) {
+                    for (auto it = calcHistory.rbegin(); it != calcHistory.rend(); ++it) {
+                        ImGui::Text("%s: %s", it->first.c_str(), it->second.c_str());
+                        ImGui::SameLine();
+                        if (ImGui::SmallButton(("Copy##" + it->second).c_str())) {
+                            ImGui::SetClipboardText(it->second.c_str());
+                        }
                     }
                 }
 

@@ -1102,6 +1102,26 @@ int main() {
               "rf: antenna quarter-wave note");
     }
 
+    // Komponen standar E24/E96.
+    {
+        using namespace Vektorix::ElectricalCalc;
+        // 10k -> E24 nearest 10k (exact)
+        auto e24 = findNearestStandardResistor(10000.0, 24);
+        check(e24.success && std::abs(e24.value - 10000.0) < 1e-9,
+              "e24: 10k exact");
+        // 12345 Ohm -> nearest E24 ~ 12000
+        auto e24b = findNearestStandardResistor(12345.0, 24);
+        check(e24b.success && e24b.value > 11000 && e24b.value < 13000,
+              "e24: 12345 -> ~12k");
+        // E96 12345 -> closer (12.4k)
+        auto e96 = findNearestStandardResistor(12345.0, 96);
+        check(e96.success && e96.value > 12000 && e96.value < 12600,
+              "e96: 12345 -> ~12.4k");
+        check(e96.value >= e24b.value - 1000, "e96 at least as close");
+        check(!findNearestStandardResistor(0.0, 24).success,
+              "e24: reject zero target");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " test(s) failed\n";
         return EXIT_FAILURE;
