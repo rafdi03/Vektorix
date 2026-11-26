@@ -1001,6 +1001,65 @@ inline CalcResult timerInputCapture(double clkMhz, double prescaler,
 
 // --- Filter & kontrol -----------------------------------------------------
 
+// PID anti-windup: batas integral agar P_term + I_term tidak melebihi output.
+inline CalcResult pidAntiWindup(double kp, double ki, double maxOutput,
+                                double minOutput) {
+    if (kp <= 0.0 || ki <= 0.0 || maxOutput <= minOutput)
+        return makeError("Kp, Ki > 0 dan Max > Min");
+    const double iMax = maxOutput / ki;
+    const double iMin = minOutput / ki;
+    CalcResult res = makeResult(iMax, "Integral Limit",
+                                "I_max = Output_max / Ki, I_min = Output_min / Ki");
+    res.showEngineering = false;
+    res.note = "Clamp I_term di firmware:\nif (I_term > " +
+               fmtNumber(iMax, 6) + ") I_term = " + fmtNumber(iMax, 6) + ";\n" +
+               "if (I_term < " + fmtNumber(iMin, 6) + ") I_term = " +
+               fmtNumber(iMin, 6) + ";";
+    return res;
+}
+
+// Trace L/C microstrip per inch (IPC-2141).
+inline CalcResult traceLC(double traceWidthMm, double dielectricHeightMm,
+                          double traceThickMm, double er) {
+    if (traceWidthMm <= 0.0 || dielectricHeightMm <= 0.0 ||
+        traceThickMm <= 0.0 || er <= 1.0)
+        return makeError("Input tidak valid (Er harus > 1)");
+    const double wMils = traceWidthMm * 39.3701;
+    const double hMils = dielectricHeightMm * 39.3701;
+    const double tMils = traceThickMm * 39.3701;
+    const double cPF_inch =
+        (0.67 * (er + 1.41)) /
+        std::log(5.98 * hMils / (0.8 * wMils + tMils));
+    const double lNH_inch = 0.0002 * 1000.0 *
+                            (std::log(2.0 * hMils / wMils) + 0.5);
+    CalcResult res = makeResult(lNH_inch, "nH/inch",
+                                "C = 0.67(Er+1.41) / ln(5.98h/(0.8w+t)),  "
+                                "L = 0.2 x (ln(2h/w) + 0.5) nH/inch");
+    res.note = "Kapasitansi = " + fmtNumber(cPF_inch, 6) + " pF/inch.\n" +
+               "Propagation delay = " +
+               fmtNumber(std::sqrt(lNH_inch * cPF_inch) * 3.16227766e-2, 6) +
+               " ns/inch.";
+    return res;
+}
+
+// Kapasitor output buck: I_rms dan rugi daya ESR.
+inline CalcResult buckCapRmsLoss(double iRipple, double esrMilliOhm) {
+    if (iRipple <= 0.0 || esrMilliOhm < 0.0)
+        return makeError("Arus > 0, ESR >= 0");
+    const double iRms = iRipple / std::sqrt(12.0);
+    const double esrOhm = esrMilliOhm / 1000.0;
+    const double pLoss = iRms * iRms * esrOhm;
+    CalcResult res = makeResult(pLoss, "W",
+                                "I_rms = dI_L / sqrt(12),  P_ESR = I_rms^2 x ESR");
+    res.note = "I_rms = " + fmtNumber(iRms, 6) + " A.\n" +
+               "Pilih kapasitor rating ripple current > " +
+               fmtNumber(iRms, 6) + " A.";
+    return res;
+}
+
+// --- Registry untuk UI ----------------------------------------------------
+
+// EMA (firmware): alpha = dt / (RC + dt).
 // RC low-pass: fc = 1 / (2 pi R C); C dalam pF.
 inline CalcResult rcLowPassFilter(double resistance, double capacitancePf) {
     if (resistance <= 0.0 || capacitancePf <= 0.0)
@@ -1013,7 +1072,6 @@ inline CalcResult rcLowPassFilter(double resistance, double capacitancePf) {
     return res;
 }
 
-// EMA (firmware): alpha = dt / (RC + dt).
 inline CalcResult emaAlpha(double rcTimeMs, double samplingTimeMs) {
     if (rcTimeMs <= 0.0 || samplingTimeMs <= 0.0)
         return makeError("RC time dan sampling time harus > 0");
@@ -1334,6 +1392,11 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {0.6, 0.3, 0.05, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return annularRing(in[0], in[1], in[2]); }},
+        {"PCB Design", "Trace L/C (Microstrip)", 4,
+         {"Width (mm)", "Height (mm)", "Thickness (mm)", "Er"},
+         {0.2, 0.2, 0.035, 4.4}, false,
+         [](const double* in, CircuitType, double) {
+             return traceLC(in[0], in[1], in[2], in[3]); }},
 
         {"Thermal", "Junction Temperature (Tj)", 4,
          {"Ta (degC)", "Disipasi P (W)", "Rth_JA (degC/W)", "Tj_max (degC)"},
@@ -1381,6 +1444,11 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {12.0, 1.0, 5.0, 2.0}, false,
          [](const double* in, CircuitType, double) {
              return converterEfficiency(in[0], in[1], in[2], in[3]); }},
+        {"Power Elektronika", "Buck Cap ESR Loss", 2,
+         {"I_ripple (A)", "ESR (mOhm)", "", ""},
+         {0.5, 50.0, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return buckCapRmsLoss(in[0], in[1]); }},
 
         {"Control System", "Tuning PID (Ziegler-Nichols)", 2,
          {"Ku", "Tu (detik)", "", ""},
@@ -1392,6 +1460,11 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {6.0, 1.0, 0.25, 10.0}, false,
          [](const double* in, CircuitType, double) {
              return pidDiscrete(in[0], in[1], in[2], in[3]); }},
+        {"Control System", "PID Anti-Windup (Clamp)", 4,
+         {"Kp", "Ki", "Max Output", "Min Output"},
+         {6.0, 0.06, 255.0, -255.0}, false,
+         [](const double* in, CircuitType, double) {
+             return pidAntiWindup(in[0], in[1], in[2], in[3]); }},
     };
     return specs;
 }

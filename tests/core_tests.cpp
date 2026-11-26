@@ -864,6 +864,41 @@ int main() {
               "registry: 66+ calculators after phase 11");
     }
 
+    // Fase 12: anti-windup, trace L/C, ESR loss.
+    {
+        using namespace Vektorix::ElectricalCalc;
+
+        // I_max = 255 / 0.06 = 4250
+        auto aw = pidAntiWindup(6.0, 0.06, 255.0, -255.0);
+        check(aw.success && std::abs(aw.value - 4250.0) < 1e-9,
+              "anti-windup: clamp integral");
+        check(aw.note.find("Clamp I_term") != std::string::npos,
+              "anti-windup: clamp note");
+        check(!pidAntiWindup(6.0, 0.0, 255.0, -255.0).success,
+              "anti-windup: reject zero Ki");
+
+        // L = 0.2 * (ln(2*7.874/7.874) + 0.5) ~= 0.2386 nH/inch
+        auto lc = traceLC(0.2, 0.2, 0.035, 4.4);
+        check(lc.success && lc.value > 0.1 && lc.value < 1.0,
+              "trace L/C: inductance range");
+        check(lc.note.find("pF/inch") != std::string::npos,
+              "trace L/C: capacitance note");
+        check(!traceLC(0.2, 0.2, 0.035, 1.0).success,
+              "trace L/C: reject Er <= 1");
+
+        // I_rms = 0.5 / sqrt(12) = 0.1443 A; P = 0.0010417 W
+        auto esr = buckCapRmsLoss(0.5, 50.0);
+        check(esr.success && std::abs(esr.value - 0.0010417) < 1e-5,
+              "esr loss: buck cap RMS");
+        check(esr.note.find("0.144") != std::string::npos,
+              "esr loss: I_rms note");
+        check(!buckCapRmsLoss(0.0, 50.0).success,
+              "esr loss: reject zero ripple");
+
+        check(calculatorSpecs().size() >= 69,
+              "registry: 69+ calculators after phase 12");
+    }
+
     // Validasi Qalculate & Embedded Engine
     // 1. Parser Hexadecimal & Binary
     checkValue("0x10 + 5", 21.0);
