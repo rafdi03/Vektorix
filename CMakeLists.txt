@@ -89,8 +89,30 @@ target_link_libraries(imgui_lib PUBLIC glfw opengl32)
 
 # Executable Utama Vektorix
 add_executable(Vektorix src/main.cpp)
+
+if(WIN32)
+    target_sources(Vektorix PRIVATE resources/vektorix.rc)
+endif()
+
 target_include_directories(Vektorix PRIVATE src ${eigen_SOURCE_DIR})
 target_link_libraries(Vektorix PRIVATE imgui_lib windowscodecs ole32 comdlg32)
+
+# Static linking untuk portable build (MinGW)
+if(MINGW)
+    target_link_options(Vektorix PRIVATE
+        -static-libgcc
+        -static-libstdc++
+        -static
+    )
+endif()
+
+# Copy assets next to Vektorix.exe after build
+add_custom_command(TARGET Vektorix POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        "${CMAKE_CURRENT_SOURCE_DIR}/assets"
+        "$<TARGET_FILE_DIR:Vektorix>/assets"
+    COMMENT "Copying assets next to Vektorix.exe"
+)
 
 option(VEKTORIX_BUILD_TESTS "Build Vektorix core tests" ON)
 if(VEKTORIX_BUILD_TESTS)

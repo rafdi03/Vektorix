@@ -383,6 +383,21 @@ static void uploadDomainTexture(GLuint& tex, int N,
                  GL_UNSIGNED_BYTE, px.data());
 }
 
+#ifdef _WIN32
+#include <windows.h>
+#endif
+
+static std::filesystem::path getExecutableDir() {
+#ifdef _WIN32
+    char buf[MAX_PATH];
+    DWORD len = GetModuleFileNameA(nullptr, buf, MAX_PATH);
+    if (len > 0 && len < MAX_PATH) {
+        return std::filesystem::path(buf).parent_path();
+    }
+#endif
+    return std::filesystem::current_path();
+}
+
 int main() {
     if (!glfwInit()) return 1;
 
@@ -499,7 +514,13 @@ int main() {
     solver.constants["M"] = 0.0;
     Vektorix::KeyMapper keyMapper;
     Vektorix::TI84Tab activeTab = Vektorix::TI84Tab::CALC_MAIN;
-    keyMapper.loadFromFile("assets/config/keybindings.json");
+    const auto assetsDir = getExecutableDir() / "assets" / "config";
+    if (!std::filesystem::exists(assetsDir / "keybindings.json")) {
+        std::filesystem::create_directories(assetsDir);
+        keyMapper.initDefaults();
+        keyMapper.saveToFile((assetsDir / "keybindings.json").string());
+    }
+    keyMapper.loadFromFile((assetsDir / "keybindings.json").string());
 
     char inputBuf[1024] = ""; 
     int cursorPos = (int)std::strlen(inputBuf);
@@ -2470,7 +2491,7 @@ int main() {
                     ImGui::PopID();
                 }
                 if (ImGui::Button("Simpan")) {
-                    keyMapper.saveToFile("assets/config/keybindings.json");
+                    keyMapper.saveToFile((getExecutableDir() / "assets" / "config" / "keybindings.json").string());
                 }
             }
             ImGui::End();

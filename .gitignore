@@ -7,3 +7,6 @@ out/
 *.exe
 testing/reference.csv
 testing/actual.csv
+installer_output/
+Vektorix-Portable-*.zip
+Vektorix-Portable-*/
