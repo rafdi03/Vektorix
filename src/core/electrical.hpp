@@ -696,6 +696,36 @@ inline CalcResult boostDutyCycle(double vin, double vout, double vd) {
 
 // --- Sensor lanjutan ------------------------------------------------------
 
+// NTC Steinhart-Hart (3 koefisien): 1/T = A + B ln(R) + C (ln R)^3.
+inline CalcResult ntcSteinhartHart(double rMeas, double a, double b, double c) {
+    if (rMeas <= 0.0)
+        return makeError("Resistansi NTC harus lebih besar dari 0");
+    const double lnR = std::log(rMeas);
+    const double invT = a + b * lnR + c * lnR * lnR * lnR;
+    if (invT <= 0.0)
+        return makeError("Hasil suhu tidak valid (cek koefisien A/B/C)");
+    CalcResult res = makeResult(1.0 / invT - 273.15, "degC",
+                                "1/T = A + B x ln(R) + C x ln(R)^3");
+    res.showEngineering = false;
+    res.note = "Lebih presisi daripada rumus Beta (2 koefisien); koefisien dari datasheet NTC";
+    return res;
+}
+
+// Load cell / strain gauge: berat dari tegangan terukur (mV) pada eksitasi tertentu.
+inline CalcResult loadCellWeight(double vExc, double sensMvV, double capacityKg,
+                                 double measuredMv) {
+    if (vExc <= 0.0 || sensMvV <= 0.0 || capacityKg <= 0.0)
+        return makeError("Eksitasi, sensitivitas, dan kapasitas harus > 0");
+    const double ratedMv = vExc * sensMvV;   // tegangan full-scale dalam mV
+    const double load = (measuredMv / ratedMv) * capacityKg;
+    CalcResult res = makeResult(load, "kg",
+                                "Berat = (V_meas / V_exc) x (1000 / Sens) x Kapasitas");
+    res.note = "Full-scale = " + fmtNumber(ratedMv, 8) + " mV untuk " +
+               fmtNumber(capacityKg, 6) + " kg; terukur " +
+               fmtNumber(100.0 * measuredMv / ratedMv, 6) + " % FS";
+    return res;
+}
+
 // NTC beta equation. R0 = resistansi pada 25 degC, B = konstanta beta.
 inline CalcResult ntcBeta(double r0, double beta, double rMeas) {
     if (r0 <= 0.0 || beta <= 0.0 || rMeas <= 0.0)
@@ -766,6 +796,21 @@ inline CalcResult dividerWorstCase(double vin, double r1, double r2,
     res.note = "Vout min = " + fmtNumber(vMin, 8) + " V, max = " +
                fmtNumber(vMax, 8) + " V (toleransi " +
                fmtNumber(tolPercent, 4) + " %)";
+    return res;
+}
+
+// R1 pada divider feedback: Vout = Vref x (1 + R1/R2).
+inline CalcResult feedbackDividerR1(double voutTarget, double vref,
+                                    double rBottom) {
+    if (voutTarget <= 0.0 || vref <= 0.0 || rBottom <= 0.0)
+        return makeError("Tegangan dan resistor harus lebih dari 0");
+    if (voutTarget <= vref)
+        return makeError("Vout target harus lebih besar dari Vref");
+    const double rTop = rBottom * (voutTarget / vref - 1.0);
+    CalcResult res = makeResult(rTop, "Ohm",
+                                "R1 = R2 x (Vout / Vref - 1)");
+    res.note = "Rasio R1/R2 = " + fmtNumber(voutTarget / vref - 1.0, 6) +
+               "; gunakan resistor presisi (0.1%) untuk akurasi tinggi";
     return res;
 }
 
@@ -969,6 +1014,16 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {12.0, 0.0, 100.0, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return currentLoopScaling(in[0], in[1], in[2]); }},
+        {"Sensor & ADC", "Load Cell (Berat)", 4,
+         {"V_exc (V)", "Sens (mV/V)", "Kapasitas (kg)", "V_meas (mV)"},
+         {5.0, 2.0, 10.0, 10.0}, false,
+         [](const double* in, CircuitType, double) {
+             return loadCellWeight(in[0], in[1], in[2], in[3]); }},
+        {"Sensor & ADC", "NTC Steinhart-Hart", 4,
+         {"R (Ohm)", "Koef A", "Koef B", "Koef C"},
+         {10000.0, 1.129148e-3, 2.34125e-4, 8.76741e-8}, false,
+         [](const double* in, CircuitType, double) {
+             return ntcSteinhartHart(in[0], in[1], in[2], in[3]); }},
 
         {"PCB Design", "Trace Width IPC-2221 (Ext)", 3,
          {"Arus (A)", "Kenaikan suhu (degC)", "Tebal Cu (oz)"},
@@ -1013,6 +1068,11 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {5.0, 12.0, 0.5, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return boostDutyCycle(in[0], in[1], in[2]); }},
+        {"Power Elektronika", "Feedback Divider (R1)", 3,
+         {"Vout target (V)", "Vref (V)", "R_bottom (Ohm)", ""},
+         {5.0, 1.25, 10000.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return feedbackDividerR1(in[0], in[1], in[2]); }},
     };
     return specs;
 }

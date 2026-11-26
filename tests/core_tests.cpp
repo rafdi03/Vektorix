@@ -650,6 +650,42 @@ int main() {
               "registry: 45+ calculators after phase 6");
     }
 
+    // Fase 7: feedback divider, load cell, dan Steinhart-Hart.
+    {
+        using namespace Vektorix::ElectricalCalc;
+
+        // R1 = 10000 * (5 / 1.25 - 1) = 30000 Ohm
+        auto fb = feedbackDividerR1(5.0, 1.25, 10000.0);
+        check(fb.success && std::abs(fb.value - 30000.0) < 1e-9,
+              "feedback: 5V from 1.25V ref, 10k bottom");
+        check(!feedbackDividerR1(1.0, 1.25, 10000.0).success,
+              "feedback: reject Vout <= Vref");
+
+        // Load cell 5V, 2 mV/V, 10 kg -> FS 10 mV; 10 mV = 10 kg
+        auto lc = loadCellWeight(5.0, 2.0, 10.0, 10.0);
+        check(lc.success && std::abs(lc.value - 10.0) < 1e-9,
+              "loadcell: full scale reading");
+        auto lcHalf = loadCellWeight(5.0, 2.0, 10.0, 5.0);
+        check(lcHalf.success && std::abs(lcHalf.value - 5.0) < 1e-9,
+              "loadcell: half scale reading");
+        check(lcHalf.note.find("10 mV") != std::string::npos,
+              "loadcell: full-scale note");
+        check(!loadCellWeight(0.0, 2.0, 10.0, 5.0).success,
+              "loadcell: reject zero excitation");
+
+        // Steinhart-Hart 10k NTC -> ~25 degC
+        auto sh = ntcSteinhartHart(10000.0, 1.129148e-3, 2.34125e-4,
+                                   8.76741e-8);
+        check(sh.success && std::abs(sh.value - 25.0) < 0.1,
+              "ntc: steinhart-hart 10k -> 25 degC");
+        check(!ntcSteinhartHart(0.0, 1.129148e-3, 2.34125e-4,
+                                8.76741e-8).success,
+              "ntc: steinhart-hart reject zero R");
+
+        check(calculatorSpecs().size() >= 50,
+              "registry: 50+ calculators after phase 7");
+    }
+
     // Validasi Qalculate & Embedded Engine
     // 1. Parser Hexadecimal & Binary
     checkValue("0x10 + 5", 21.0);
