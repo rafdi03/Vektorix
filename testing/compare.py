@@ -1,52 +1,33 @@
 #!/usr/bin/env python3
 import csv, sys, math
+from collections import defaultdict
 
 def load(path):
-    rows=[]
     with open(path) as f:
         r=csv.reader(f)
         header=next(r)
-        for row in r:
-            rows.append(row)
-    return header,rows
+        return header,list(r)
 
 ref_h, ref = load(sys.argv[1])
 act_h, act = load(sys.argv[2])
 
-# index reference by (formula, inputs tuple)
-from collections import defaultdict
-ref_map = defaultdict(list)
+# Group by formula preserving order
+ref_by = defaultdict(list)
 for row in ref:
-    name=row[0]; n=int(row[1])
-    ins=tuple(float(x) for x in row[2:2+n])
-    ref_map[(name,ins)].append((float(row[2+5]), float(row[2+5+1])))  # expected, tol (cols: 2..6 inputs, 7 expected, 8 tol)
-
-# build actual lookup
-act_map = {}
+    ref_by[row[0]].append(row)
+act_by = defaultdict(list)
 for row in act:
-    # formula,value,success,errorMsg
-    pass
+    act_by[row[0]].append(row)
 
-# Simpler: pair by order within same formula
-import itertools
-max_rel=0.0; failures=[]
-ri=0; ai=0
-# group both by formula preserving order
-ref_by_formula=defaultdict(list)
-for row in ref:
-    ref_by_formula[row[0]].append(row)
-act_by_formula=defaultdict(list)
-for row in act:
-    act_by_formula[row[0]].append(row)
-
-total=0; bad=0
-for name in ref_by_formula:
-    rlist=ref_by_formula[name]; alist=act_by_formula.get(name,[])
+total=0; bad=0; max_rel=0.0; failures=[]
+for name in ref_by:
+    rlist=ref_by[name]; alist=act_by.get(name,[])
     for i,row in enumerate(rlist):
-        if i>=len(alist): 
+        if i>=len(alist):
             print("MISSING actual for",name); bad+=1; continue
         arow=alist[i]
-        expected=float(row[7]); tol=float(row[8])
+        n=int(row[1])
+        expected=float(row[2+n]); tol=float(row[2+n+1])
         actual=float(arow[1]); succ=arow[2]=="1"
         total+=1
         if not succ:
@@ -67,4 +48,3 @@ print(f"Max relative error: {max_rel:.3e}")
 print(f"Failures: {bad}/{total}")
 for f in failures:
     print(f)
-PY

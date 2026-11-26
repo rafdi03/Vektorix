@@ -3,11 +3,11 @@
 import csv, random, math, json
 try:
     import mpmath as mp
-except ImportError:
+    mp.mp.dps = 50
+except Exception:
     mp = None
 
-mp.mp.dps = 50 if mp else None
-random.seed(42)
+def mpf(x): return mp.mpf(x) if mp else float(x)
 
 def mpf(x): return mp.mpf(x) if mp else float(x)
 def safe(fn):
@@ -39,7 +39,7 @@ run("Watts ke Amps", 50, lambda: (R.uniform(1,5000), R.uniform(1,48)), lambda w,
 run("Amps ke VA", 50, g, lambda i,v: v*i)
 run("Amps ke kVA", 50, g, lambda i,v: v*i/1000.0)
 run("kW ke Amps", 50, lambda: (R.uniform(0.1,50), R.uniform(1,48)), lambda kw,v: kw*1000.0/v)
-run("VA ke Watts", 50, lambda: (R.uniform(1,5000),), lambda va: va)
+run("VA ke Watts", 50, lambda: (R.uniform(1,5000), R.uniform(0.5,1.0)), lambda va,pf: va*pf)
 run("kW ke kVA", 50, lambda: (R.uniform(0.1,50), R.uniform(0.5,1.0)), lambda kw,pf: kw/pf)
 run("kVA ke kW", 50, lambda: (R.uniform(0.1,50), R.uniform(0.5,1.0)), lambda kva,pf: kva*pf)
 run("kVA ke Amps", 50, lambda: (R.uniform(0.1,50), R.uniform(1,48)), lambda kva,v: kva*1000.0/v)
@@ -117,7 +117,15 @@ run("Noise Figure to Temp", 50, lambda: (R.uniform(0,20),), lambda nf: 290*(10**
 run("Antenna Wavelength", 50, lambda: (R.uniform(1,10000), R.uniform(0.5,1.0)), lambda f,vf: 299792458.0/(f*1e6)*vf)
 
 # --- Components ---
-run("Resistor E24/E96 Terdekat", 50, lambda: (R.uniform(1,100000), [24,96][R.randrange(2)]), lambda t,s: t)
+E24=[1.0, 1.1, 1.2, 1.3, 1.5, 1.6, 1.8, 2.0, 2.2, 2.4, 2.7, 3.0, 3.3, 3.6, 3.9, 4.3, 4.7, 5.1, 5.6, 6.2, 6.8, 7.5, 8.2, 9.1]
+E96=[1.00, 1.02, 1.05, 1.07, 1.10, 1.13, 1.15, 1.18, 1.21, 1.24, 1.27, 1.30, 1.33, 1.37, 1.40, 1.43, 1.47, 1.50, 1.54, 1.58, 1.62, 1.65, 1.69, 1.74, 1.78, 1.82, 1.87, 1.91, 1.96, 2.00, 2.05, 2.10, 2.15, 2.21, 2.26, 2.32, 2.37, 2.43, 2.49, 2.55, 2.61, 2.67, 2.74, 2.80, 2.87, 2.94, 3.01, 3.09, 3.16, 3.24, 3.32, 3.40, 3.48, 3.57, 3.65, 3.74, 3.83, 3.92, 4.02, 4.12, 4.22, 4.32, 4.42, 4.53, 4.64, 4.75, 4.87, 4.99, 5.11, 5.23, 5.36, 5.49, 5.62, 5.76, 5.90, 6.04, 6.19, 6.34, 6.49, 6.65, 6.81, 6.98, 7.15, 7.32, 7.50, 7.68, 7.87, 8.06, 8.25, 8.45, 8.66, 8.87, 9.09, 9.31, 9.53, 9.76]
+def nearest_std(target, series):
+    arr = E96 if series==96 else E24
+    decade = 10**math.floor(math.log10(target))
+    norm = target/decade
+    best = min(arr, key=lambda v: abs(v-norm))
+    return best*decade
+run("Resistor E24/E96 Terdekat", 50, lambda: (R.uniform(1,100000), [24,96][R.randrange(2)]), lambda t,s: nearest_std(t,s))
 
 # Write CSV
 with open("testing/reference.csv","w",newline="") as f:
@@ -126,4 +134,3 @@ with open("testing/reference.csv","w",newline="") as f:
     for r in ROWS:
         w.writerow(r)
 print(f"Generated {len(ROWS)} reference rows")
-PY

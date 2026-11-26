@@ -5,3 +5,5 @@ out/
 *.user
 *.suo
 *.exe
+testing/reference.csv
+testing/actual.csv

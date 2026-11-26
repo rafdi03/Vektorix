@@ -1229,18 +1229,18 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {1.2, 220.0, 0.0}, true,
          [](const double* in, CircuitType t, double pf) {
              return kwToAmps(in[0], in[1], t, pf); }},
-        {"Power", "VA ke Watts", 1, {"Daya semu (VA)", "", ""},
-         {2200.0, 0.0, 0.0}, true,
-         [](const double* in, CircuitType t, double pf) {
-             return vaToWatts(in[0], t, pf); }},
-        {"Power", "kW ke kVA", 1, {"Daya (kW)", "", ""},
-         {1.0, 0.0, 0.0}, true,
-         [](const double* in, CircuitType, double pf) {
-             return kwToKva(in[0], pf); }},
-        {"Power", "kVA ke kW", 1, {"Daya semu (kVA)", "", ""},
-         {1.0, 0.0, 0.0}, true,
-         [](const double* in, CircuitType, double pf) {
-             return kvaToKw(in[0], pf); }},
+        {"Power", "VA ke Watts", 2, {"Daya semu (VA)", "Power Factor", "", ""},
+         {2200.0, 0.85, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return vaToWatts(in[0], CircuitType::AC_1PHASE, in[1]); }},
+        {"Power", "kW ke kVA", 2, {"Daya (kW)", "Power Factor", "", ""},
+         {1.0, 0.85, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return kwToKva(in[0], in[1]); }},
+        {"Power", "kVA ke kW", 2, {"Daya semu (kVA)", "Power Factor", "", ""},
+         {1.0, 0.85, 0.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return kvaToKw(in[0], in[1]); }},
         {"Power", "kVA ke Amps", 2, {"Daya semu (kVA)", "Tegangan (V)", ""},
          {10.0, 380.0, 0.0}, true,
          [](const double* in, CircuitType t, double) {

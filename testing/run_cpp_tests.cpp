@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 #include <map>
+#include <iomanip>
 
 using namespace Vektorix::ElectricalCalc;
 
@@ -29,6 +30,7 @@ int main(int argc, char** argv) {
 
     std::ofstream fout(outPath);
     fout << "formula,value,success,errorMsg\n";
+    fout << std::setprecision(17);
 
     long n = 0, ok = 0, miss = 0;
     while (std::getline(fin, line)) {
@@ -38,11 +40,15 @@ int main(int argc, char** argv) {
         std::string cell;
         // simple CSV (no quoted commas in our data)
         while (std::getline(ss, cell, ',')) cols.push_back(cell);
-        if (cols.size() < 8) continue;
+        if (cols.size() < 5) continue;
         std::string formula = cols[0];
         int nInputs = std::stoi(cols[1]);
         double in[5] = {0,0,0,0,0};
-        for (int i = 0; i < 5; ++i) in[i] = std::stod(cols[2 + i]);
+        int idx = 2;
+        for (int i = 0; i < nInputs && i < 5; ++i) in[i] = std::stod(cols[idx++]);
+        double expected = std::stod(cols[idx++]);
+        double tol = std::stod(cols[idx++]);
+        (void)expected; (void)tol;
 
         auto it = disp.find(formula);
         if (it == disp.end()) { ++miss; continue; }
