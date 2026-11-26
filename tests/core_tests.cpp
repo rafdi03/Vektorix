@@ -769,6 +769,55 @@ int main() {
               "registry: 58+ calculators after phase 9");
     }
 
+    // Fase 10: output filter, efisiensi, dan timer input capture.
+    {
+        using namespace Vektorix::ElectricalCalc;
+
+        // C = 0.5 / (8 * 500k * 0.01) = 12.5 uF
+        auto bCap = buckOutputCap(0.5, 500.0, 10.0);
+        check(bCap.success && std::abs(bCap.value - 12.5) < 1e-9,
+              "cap: buck output 12.5 uF");
+
+        // D = 1 - 5/12; C = 1 * D / (500k * 0.01) = 116.667 uF
+        auto boostCap = boostOutputCap(5.0, 12.0, 1.0, 500.0, 10.0);
+        check(boostCap.success &&
+              std::abs(boostCap.value - 116.6667) < 0.01,
+              "cap: boost output 116.667 uF");
+        check(!boostOutputCap(12.0, 5.0, 1.0, 500.0, 10.0).success,
+              "cap: reject boost with Vout <= Vin");
+
+        // 12 W in, 10 W out -> 83.33 %
+        auto eff = converterEfficiency(12.0, 1.0, 5.0, 2.0);
+        check(eff.success && std::abs(eff.value - 83.3333) < 0.01,
+              "efficiency: 12W -> 10W");
+        check(eff.note.find("2") != std::string::npos,
+              "efficiency: loss note");
+        check(!converterEfficiency(12.0, 1.0, 12.0, 2.0).success,
+              "efficiency: reject Pout > Pin");
+
+        // 72 MHz / 72 / (99 + 1) = 10 kHz, duty 25 / 100 = 25 %
+        auto cap = timerInputCapture(72.0, 72.0, 99.0, 25.0);
+        check(cap.success && std::abs(cap.value - 10.0) < 1e-9,
+              "capture: 72MHz/72/ARR99 -> 10 kHz");
+        check(cap.note.find("25%") != std::string::npos,
+              "capture: duty 25% in note");
+        check(!timerInputCapture(72.0, 72.0, 99.0, 100.0).success,
+              "capture: reject CCR > ARR");
+        check(!timerInputCapture(72.0, 72.5, 99.0, 25.0).success,
+              "capture: reject fractional prescaler");
+
+        // Spec 5 input (boost cap) harus terdaftar dengan inputCount 5.
+        bool boostCapFiveInputs = false;
+        for (const auto& spec : calculatorSpecs()) {
+            if (std::string(spec.name) == "Boost Output Cap (C)")
+                boostCapFiveInputs = (spec.inputCount == 5);
+        }
+        check(boostCapFiveInputs, "registry: boost cap has 5 inputs");
+
+        check(calculatorSpecs().size() >= 62,
+              "registry: 62+ calculators after phase 10");
+    }
+
     // Validasi Qalculate & Embedded Engine
     // 1. Parser Hexadecimal & Binary
     checkValue("0x10 + 5", 21.0);

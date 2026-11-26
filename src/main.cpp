@@ -1636,10 +1636,11 @@ int main() {
                 static double copyFeedbackUntil = -1.0;
 
                 if (!calcValuesReady) {
-                    calcValues.assign(specs.size() * 4, 0.0);
+                    constexpr int stride = kMaxCalculatorInputs;
+                    calcValues.assign(specs.size() * stride, 0.0);
                     for (std::size_t i = 0; i < specs.size(); ++i)
-                        for (int k = 0; k < 4; ++k)
-                            calcValues[i * 4 + k] = specs[i].defaults[k];
+                        for (int k = 0; k < stride; ++k)
+                            calcValues[i * stride + k] = specs[i].defaults[k];
                     calcValuesReady = true;
                 }
                 if (selectedCalc < 0 || selectedCalc >= (int)specs.size())
@@ -1673,7 +1674,8 @@ int main() {
                 ImGui::TextDisabled("%s", specs[selectedCalc].group);
 
                 const CalculatorSpec& spec = specs[selectedCalc];
-                double* values = calcValues.data() + selectedCalc * 4;
+                double* values =
+                    calcValues.data() + selectedCalc * kMaxCalculatorInputs;
                 for (int i = 0; i < spec.inputCount; ++i) {
                     if (i > 0 && !(spec.inputCount >= 4 && i % 2 == 0))
                         ImGui::SameLine();

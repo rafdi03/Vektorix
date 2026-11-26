@@ -923,18 +923,97 @@ inline CalcResult pwmTimerConfig(double clkMhz, double prescaler,
     return res;
 }
 
+// Kapasitor output buck: C = dI_L / (8 x fsw x dV_out).
+inline CalcResult buckOutputCap(double iRipple, double fswKhz,
+                                double vRippleMv) {
+    if (iRipple <= 0.0 || fswKhz <= 0.0 || vRippleMv <= 0.0)
+        return makeError("Input harus lebih besar dari 0");
+    const double fsw = fswKhz * 1000.0;
+    const double vRipple = vRippleMv / 1000.0;
+    const double cMicro = iRipple / (8.0 * fsw * vRipple) * 1e6;
+    CalcResult res = makeResult(cMicro, "uF",
+                                "C_out = dI_L / (8 x fsw x dV_out)");
+    res.note = "Gunakan kapasitor rating tegangan >= 1.5x tegangan output dan Low-ESR";
+    return res;
+}
+
+// Kapasitor output boost: C = (I_out x D) / (fsw x dV_out), D ideal = 1 - Vin/Vout.
+inline CalcResult boostOutputCap(double vin, double vout, double iOut,
+                                 double fswKhz, double vRippleMv) {
+    if (vin <= 0.0 || vout <= 0.0 || iOut <= 0.0 || fswKhz <= 0.0 ||
+        vRippleMv <= 0.0)
+        return makeError("Input harus lebih besar dari 0");
+    if (vout <= vin) return makeError("Vout harus lebih besar dari Vin (boost)");
+    const double fsw = fswKhz * 1000.0;
+    const double vRipple = vRippleMv / 1000.0;
+    const double duty = 1.0 - vin / vout;
+    const double cMicro = (iOut * duty) / (fsw * vRipple) * 1e6;
+    CalcResult res = makeResult(cMicro, "uF",
+                                "C_out = (I_out x D) / (fsw x dV_out); D = 1 - Vin/Vout");
+    res.note = "Duty ideal = " + fmtNumber(duty * 100.0, 6) +
+               "%; kapasitor boost menanggung ripple RMS tinggi, gunakan Low-ESR";
+    return res;
+}
+
+// Efisiensi konverter: eta = Pout / Pin x 100.
+inline CalcResult converterEfficiency(double vin, double iin, double vout,
+                                      double iout) {
+    if (vin <= 0.0 || iin <= 0.0 || vout <= 0.0 || iout <= 0.0)
+        return makeError("Input harus lebih besar dari 0");
+    const double pIn = vin * iin;
+    const double pOut = vout * iout;
+    if (pOut > pIn)
+        return makeError("Pout > Pin (periksa kembali hasil pengukuran)");
+    const double eff = pOut / pIn * 100.0;
+    CalcResult res = makeResult(eff, "%",
+                                "eta = (Vout x Iout) / (Vin x Iin) x 100");
+    res.showEngineering = false;
+    res.note = "Daya hilang (loss) = " + fmtNumber(pIn - pOut, 6) +
+               " W (switching + konduksi + core loss)";
+    return res;
+}
+
+// Decode timer input capture: frekuensi & duty dari ARR/CCR.
+inline CalcResult timerInputCapture(double clkMhz, double prescaler,
+                                    double arr, double ccr) {
+    if (clkMhz <= 0.0) return makeError("F_clk harus lebih besar dari 0");
+    if (!isWholeNumber(prescaler) || !isWholeNumber(arr) ||
+        !isWholeNumber(ccr))
+        return makeError("Prescaler, ARR, dan CCR harus bilangan bulat");
+    const long psc = std::lround(prescaler);
+    const long arrReg = std::lround(arr);
+    const long ccrReg = std::lround(ccr);
+    if (psc < 1) return makeError("Prescaler minimal 1");
+    if (arrReg < 1) return makeError("ARR harus lebih besar dari 0");
+    if (ccrReg < 0 || ccrReg > arrReg)
+        return makeError("CCR harus di antara 0 dan ARR");
+    const double freqKhz = clkMhz * 1000.0 /
+                           (static_cast<double>(psc) *
+                            static_cast<double>(arrReg + 1));
+    const double duty = static_cast<double>(ccrReg) /
+                        static_cast<double>(arrReg + 1) * 100.0;
+    CalcResult res = makeResult(freqKhz, "kHz",
+                                "F = F_clk / (Prescaler x (ARR + 1))");
+    res.note = "Duty Cycle = " + fmtNumber(duty, 6) +
+               "%; pastikan filter RC pada pin input capture memadai";
+    return res;
+}
+
 // --- Registry untuk UI ----------------------------------------------------
 // Satu tempat untuk menambah kalkulator baru; main.cpp tidak perlu diubah.
+
+// Batas maksimum input per kalkulator (dipakai juga oleh UI sebagai stride).
+inline constexpr int kMaxCalculatorInputs = 5;
 
 struct CalculatorSpec {
     const char* group;
     const char* name;
     int inputCount;
-    const char* inputLabels[4];
-    double defaults[4];
+    const char* inputLabels[kMaxCalculatorInputs];
+    double defaults[kMaxCalculatorInputs];
     bool usesCircuit;
     CalcResult (*compute)(const double* in, CircuitType type, double pf);
-    bool integerInputs[4] = {false, false, false, false};
+    bool integerInputs[kMaxCalculatorInputs] = {};
 };
 
 inline const std::vector<CalculatorSpec>& calculatorSpecs() {
@@ -1081,6 +1160,12 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          [](const double* in, CircuitType, double) {
              return pwmTimerConfig(in[0], in[1], in[2], in[3]); },
          {false, true, false, false}},
+        {"Embedded", "Timer Input Capture", 4,
+         {"F_clk (MHz)", "Prescaler", "ARR", "CCR"},
+         {72.0, 72.0, 99.0, 25.0}, false,
+         [](const double* in, CircuitType, double) {
+             return timerInputCapture(in[0], in[1], in[2], in[3]); },
+         {false, true, true, true}},
 
         {"Sensor & ADC", "ADC Resolusi (LSB)", 2,
          {"V_ref (V)", "Jumlah bit (N)", "", ""},
@@ -1214,6 +1299,21 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {5.0, 12.0, 500.0, 0.3}, false,
          [](const double* in, CircuitType, double) {
              return boostInductor(in[0], in[1], in[2], in[3]); }},
+        {"Power Elektronika", "Buck Output Cap (C)", 3,
+         {"I_ripple (A)", "fsw (kHz)", "V_ripple (mV)", ""},
+         {0.5, 500.0, 10.0, 0.0}, false,
+         [](const double* in, CircuitType, double) {
+             return buckOutputCap(in[0], in[1], in[2]); }},
+        {"Power Elektronika", "Boost Output Cap (C)", 5,
+         {"Vin (V)", "Vout (V)", "Iout (A)", "fsw (kHz)", "V_ripple (mV)"},
+         {5.0, 12.0, 1.0, 500.0, 10.0}, false,
+         [](const double* in, CircuitType, double) {
+             return boostOutputCap(in[0], in[1], in[2], in[3], in[4]); }},
+        {"Power Elektronika", "Efisiensi Konverter", 4,
+         {"Vin (V)", "Iin (A)", "Vout (V)", "Iout (A)"},
+         {12.0, 1.0, 5.0, 2.0}, false,
+         [](const double* in, CircuitType, double) {
+             return converterEfficiency(in[0], in[1], in[2], in[3]); }},
     };
     return specs;
 }
