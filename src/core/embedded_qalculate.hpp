@@ -6,6 +6,8 @@
 #include <cstdint>
 #include <bitset>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <algorithm>
 #include <stdexcept>
 
@@ -383,6 +385,80 @@ public:
         if (mW <= 0.0) return -100.0;
         return 10.0 * std::log10(mW);
     }
+
 };
 
+// 3. IEEE-754 / Embedded calculators
+namespace EmbeddedCalc {
+
+    using ElectricalCalc::CalcResult;
+
+    inline CalcResult ieee754FloatToHex(float value) {
+        CalcResult res;
+        uint32_t rawBits = 0;
+        std::memcpy(&rawBits, &value, sizeof(rawBits));
+        std::ostringstream oss;
+        oss << "0x" << std::uppercase << std::hex << std::setfill('0')
+            << std::setw(8) << rawBits;
+        res.value = static_cast<double>(rawBits);
+        res.unit = "Hex";
+        res.formula = "IEEE-754 Float32 Raw Bits";
+        res.note = "Nilai float: " + ElectricalCalc::fmtNumber(value) + "\n" +
+                   "Hex Raw: " + oss.str() + "\n" +
+                   "Gunakan hex ini untuk debugging protokol Modbus/CAN.";
+        res.showEngineering = false;
+        res.success = true;
+        return res;
+    }
+
+    inline CalcResult twosComplement(int64_t signedVal, int wordSize) {
+        CalcResult res;
+        int bits = 32;
+        if (wordSize == 8) bits = 8;
+        else if (wordSize == 16) bits = 16;
+        else if (wordSize == 64) bits = 64;
+        uint64_t mask = (bits == 64) ? ~0ULL : ((1ULL << bits) - 1ULL);
+        uint64_t rawBits = static_cast<uint64_t>(signedVal) & mask;
+        std::ostringstream oss;
+        oss << "0x" << std::uppercase << std::hex << std::setfill('0')
+            << std::setw(bits / 4) << rawBits;
+        res.value = static_cast<double>(rawBits);
+        res.unit = "Raw";
+        res.formula = "Raw = Signed & ((2^N) - 1)";
+        res.note = "Signed " + std::to_string(signedVal) + " -> raw " + oss.str() +
+                   "\nWord size: " + std::to_string(bits) + "-bit";
+        res.showEngineering = false;
+        res.success = true;
+        return res;
+    }
+
+    inline CalcResult uartBaudRate(double fClkHz, double targetBaud) {
+        CalcResult res;
+        if (fClkHz <= 0.0 || targetBaud <= 0.0) {
+            res.errorMsg = "Input harus > 0";
+            return res;
+        }
+        double usartDiv = fClkHz * 1000.0 / (16.0 * targetBaud);
+        uint32_t mantissa = static_cast<uint32_t>(usartDiv);
+        uint32_t fraction = static_cast<uint32_t>(std::round((usartDiv - mantissa) * 16.0));
+        if (fraction >= 16) { mantissa++; fraction = 0; }
+        uint32_t brr = (mantissa << 4) | (fraction & 0xF);
+        double actualBaud = fClkHz * 1000.0 / (16.0 * (mantissa + (fraction / 16.0)));
+        double errorPct = std::abs((actualBaud - targetBaud) / targetBaud) * 100.0;
+
+        res.value = static_cast<double>(brr);
+        res.unit = "BRR";
+        res.formula = "USARTDIV = F_clk / (16 x Baud), BRR = (Mantissa << 4) | Fraction";
+        res.note = "Target Baud: " + ElectricalCalc::fmtNumber(targetBaud) + "\n" +
+                   "Actual Baud: " + ElectricalCalc::fmtNumber(actualBaud) + "\n" +
+                   "Error: " + ElectricalCalc::fmtNumber(errorPct) + " %";
+        if (errorPct > 2.5) {
+            res.note += "\nPERINGATAN: Error > 2.5%. Risiko framing error pada UART!";
+        }
+        res.showEngineering = false;
+        res.success = true;
+        return res;
+    }
+
+} // namespace EmbeddedCalc
 } // namespace Vektorix

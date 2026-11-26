@@ -1051,6 +1051,28 @@ int main() {
     auto checkF = solver.evaluate(poly9, false, {{"x", rootRes.root}});
     check(checkF.success && std::abs(checkF.finalValue) < 1e-10, "Soal 9: Root evaluates to zero");
 
+    // Fase A: IEEE-754, two's complement, UART BRR.
+    {
+        auto r1 = Vektorix::EmbeddedCalc::ieee754FloatToHex(1.0f);
+        check(r1.success && std::abs(r1.value - 0x3F800000u) < 1.0,
+              "embedded: IEEE-754 1.0f -> 0x3F800000");
+        check(r1.note.find("0x3F800000") != std::string::npos,
+              "embedded: IEEE-754 hex note");
+
+        auto r2 = Vektorix::EmbeddedCalc::twosComplement(-1, 8);
+        check(r2.success && std::abs(r2.value - 255.0) < 1e-9,
+              "embedded: two's complement -1 (8-bit) -> 255");
+        check(r2.note.find("0xFF") != std::string::npos,
+              "embedded: two's complement hex note");
+
+        auto r3 = Vektorix::EmbeddedCalc::uartBaudRate(72.0, 115200.0);
+        check(r3.success, "embedded: UART BRR success");
+        check(r3.note.find("Error:") != std::string::npos,
+              "embedded: UART BRR error note");
+        check(!Vektorix::EmbeddedCalc::uartBaudRate(0.0, 115200.0).success,
+              "embedded: UART reject zero clock");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " test(s) failed\n";
         return EXIT_FAILURE;

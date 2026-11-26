@@ -1828,6 +1828,107 @@ int main() {
                     ImGui::Text("Desimal: %llu",
                                 static_cast<unsigned long long>(embeddedDecimal));
                 }
+
+                ImGui::Separator();
+                ImGui::TextDisabled("Visualizer Bit-Field (klik bit untuk toggle):");
+                static uint32_t vizValue = 0;
+                int vizBits = (embeddedWordSize == 0) ? 8 :
+                              (embeddedWordSize == 1) ? 16 : 32;
+                ImGui::SetNextItemWidth(220.0f * uiScale);
+                ImGui::InputScalar("Nilai (desimal)", ImGuiDataType_U32, &vizValue,
+                                   nullptr, nullptr, "%u");
+                if (ImGui::BeginTable("BitFieldTable", 8,
+                                      ImGuiTableFlags_SizingStretchSame)) {
+                    for (int i = vizBits - 1; i >= 0; --i) {
+                        if ((vizBits - 1 - i) % 8 == 0) ImGui::TableNextRow();
+                        ImGui::TableSetColumnIndex((vizBits - 1 - i) % 8);
+                        bool bitSet = (vizValue >> i) & 1U;
+                        if (bitSet)
+                            ImGui::PushStyleColor(ImGuiCol_Button,
+                                                  ImVec4(0.2f, 0.6f, 0.3f, 1.0f));
+                        else
+                            ImGui::PushStyleColor(ImGuiCol_Button,
+                                                  ImVec4(0.2f, 0.2f, 0.2f, 1.0f));
+                        char label[8];
+                        std::snprintf(label, sizeof(label), "%d", i);
+                        if (ImGui::Button(label, ImVec2(-1.0f, 26.0f * uiScale)))
+                            vizValue ^= (1U << i);
+                        ImGui::PopStyleColor();
+                        ImGui::TextColored(
+                            bitSet ? ImVec4(0.2f, 0.9f, 0.3f, 1.0f)
+                                   : ImVec4(0.5f, 0.5f, 0.5f, 1.0f),
+                            "%d", bitSet ? 1 : 0);
+                    }
+                    ImGui::EndTable();
+                }
+
+                ImGui::Separator();
+                ImGui::TextDisabled("IEEE-754 Float32 -> Hex:");
+                static float ieeeVal = 0.0f;
+                static Vektorix::ElectricalCalc::CalcResult ieeeRes{};
+                static bool ieeeDone = false;
+                ImGui::SetNextItemWidth(160.0f * uiScale);
+                ImGui::InputFloat("Float value", &ieeeVal, 0.0f, 0.0f, "%.6f");
+                ImGui::SameLine();
+                if (ImGui::Button("Konversi IEEE")) {
+                    ieeeRes = Vektorix::EmbeddedCalc::ieee754FloatToHex(ieeeVal);
+                    ieeeDone = true;
+                }
+                if (ieeeDone && ieeeRes.success) {
+                    ImGui::TextColored(ImVec4(0.20f, 0.90f, 0.50f, 1.0f),
+                                       "%.0f %s", ieeeRes.value, ieeeRes.unit.c_str());
+                    ImGui::TextWrapped("%s", ieeeRes.note.c_str());
+                }
+
+                ImGui::Separator();
+                ImGui::TextDisabled("UART Baud Rate Register (BRR):");
+                static double uartClk = 72.0;
+                static double uartBaud = 115200.0;
+                static Vektorix::ElectricalCalc::CalcResult uartRes{};
+                static bool uartDone = false;
+                ImGui::SetNextItemWidth(120.0f * uiScale);
+                ImGui::InputDouble("F_clk (MHz)", &uartClk, 0.0, 0.0, "%.3f");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(140.0f * uiScale);
+                ImGui::InputDouble("Target Baud", &uartBaud, 0.0, 0.0, "%.0f");
+                ImGui::SameLine();
+                if (ImGui::Button("Hitung BRR")) {
+                    uartRes = Vektorix::EmbeddedCalc::uartBaudRate(uartClk, uartBaud);
+                    uartDone = true;
+                }
+                if (uartDone) {
+                    if (uartRes.success) {
+                        ImGui::TextColored(ImVec4(0.20f, 0.90f, 0.50f, 1.0f),
+                                           "%.0f %s", uartRes.value, uartRes.unit.c_str());
+                        ImGui::TextWrapped("%s", uartRes.note.c_str());
+                    } else {
+                        ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
+                                           "Error: %s", uartRes.errorMsg.c_str());
+                    }
+                }
+
+                ImGui::Separator();
+                ImGui::TextDisabled("Two's Complement (signed -> raw):");
+                static int tcSigned = -1;
+                static int tcWord = 2; // 0=8,1=16,2=32,3=64
+                static Vektorix::ElectricalCalc::CalcResult tcRes{};
+                static bool tcDone = false;
+                ImGui::SetNextItemWidth(160.0f * uiScale);
+                ImGui::InputInt("Signed value", &tcSigned);
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(120.0f * uiScale);
+                ImGui::Combo("Word", &tcWord, "8-bit\016-bit\032-bit\064-bit\0");
+                ImGui::SameLine();
+                if (ImGui::Button("Konversi TC")) {
+                    int bits = (tcWord == 0) ? 8 : (tcWord == 1) ? 16 : (tcWord == 2) ? 32 : 64;
+                    tcRes = Vektorix::EmbeddedCalc::twosComplement(tcSigned, bits);
+                    tcDone = true;
+                }
+                if (tcDone && tcRes.success) {
+                    ImGui::TextColored(ImVec4(0.20f, 0.90f, 0.50f, 1.0f),
+                                       "%.0f %s", tcRes.value, tcRes.unit.c_str());
+                    ImGui::TextWrapped("%s", tcRes.note.c_str());
+                }
             }
 
             if (activeTab == Vektorix::TI84Tab::IMAGE_OCR) {
