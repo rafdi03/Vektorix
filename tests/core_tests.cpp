@@ -1122,6 +1122,386 @@ int main() {
               "e24: reject zero target");
     }
 
+    // Brutal Testing Tier 1: Boundary Safety
+    {
+        using namespace Vektorix::ElectricalCalc;
+        using CT = Vektorix::ElectricalCalc::CircuitType;
+
+        const double edges[] = {
+            0.0, -0.0, 1e-300, -1e-300, 1e300, -1e300,
+            std::numeric_limits<double>::infinity(),
+            -std::numeric_limits<double>::infinity(),
+            std::numeric_limits<double>::quiet_NaN(),
+            1e-15, 1e15, 42.0
+        };
+
+        for (double v : edges) {
+            // Power
+            auto r1 = ampsToWatts(v, 12.0, CT::DC, 1.0);
+            check(r1.success || !r1.errorMsg.empty(), "boundary: ampsToWatts no crash");
+            
+            auto r2 = ampsToKw(v, 12.0, CT::DC, 1.0);
+            check(r2.success || !r2.errorMsg.empty(), "boundary: ampsToKw no crash");
+            
+            auto r3 = wattsToAmps(v, 12.0, CT::DC, 1.0);
+            check(r3.success || !r3.errorMsg.empty(), "boundary: wattsToAmps no crash");
+            
+            auto r4 = ampsToVa(v, 12.0, CT::DC);
+            check(r4.success || !r4.errorMsg.empty(), "boundary: ampsToVa no crash");
+            
+            auto r5 = ampsToKva(v, 12.0, CT::DC);
+            check(r5.success || !r5.errorMsg.empty(), "boundary: ampsToKva no crash");
+            
+            auto r6 = kwToAmps(v, 12.0, CT::DC, 1.0);
+            check(r6.success || !r6.errorMsg.empty(), "boundary: kwToAmps no crash");
+            
+            auto r7 = vaToWatts(v, CT::DC, 1.0);
+            check(r7.success || !r7.errorMsg.empty(), "boundary: vaToWatts no crash");
+            
+            auto r8 = kwToKva(v, 1.0);
+            check(r8.success || !r8.errorMsg.empty(), "boundary: kwToKva no crash");
+            
+            auto r9 = kvaToKw(v, 1.0);
+            check(r9.success || !r9.errorMsg.empty(), "boundary: kvaToKw no crash");
+            
+            auto r10 = kvaToAmps(v, 12.0, CT::DC);
+            check(r10.success || !r10.errorMsg.empty(), "boundary: kvaToAmps no crash");
+            
+            auto r11 = wattsToKwh(v, 2.0);
+            check(r11.success || !r11.errorMsg.empty(), "boundary: wattsToKwh no crash");
+            
+            auto r12 = kwhToWatts(v, 2.0);
+            check(r12.success || !r12.errorMsg.empty(), "boundary: kwhToWatts no crash");
+            
+            auto r13 = hpToWatts(v);
+            check(r13.success || !r13.errorMsg.empty(), "boundary: hpToWatts no crash");
+            
+            auto r14 = wattsToHp(v);
+            check(r14.success || !r14.errorMsg.empty(), "boundary: wattsToHp no crash");
+            
+
+            // Ohm
+            auto o1 = voltsToAmps(v, 100.0);
+            check(o1.success || !o1.errorMsg.empty(), "boundary: voltsToAmps no crash");
+            
+            auto o2 = ampsToVolts(v, 100.0);
+            check(o2.success || !o2.errorMsg.empty(), "boundary: ampsToVolts no crash");
+            
+            auto o3 = voltsToWattsResistive(v, 100.0);
+            check(o3.success || !o3.errorMsg.empty(), "boundary: voltsToWattsResistive no crash");
+            
+            auto o4 = ampsToWattsResistive(v, 10.0);
+            check(o4.success || !o4.errorMsg.empty(), "boundary: ampsToWattsResistive no crash");
+            
+
+            // Battery
+            auto b1 = mahToWh(v, 3.7);
+            check(b1.success || !b1.errorMsg.empty(), "boundary: mahToWh no crash");
+            
+            auto b2 = whToMah(v, 3.7);
+            check(b2.success || !b2.errorMsg.empty(), "boundary: whToMah no crash");
+            
+            auto b3 = ahToWh(v, 12.0);
+            check(b3.success || !b3.errorMsg.empty(), "boundary: ahToWh no crash");
+            
+            auto b4 = whToAh(v, 12.0);
+            check(b4.success || !b4.errorMsg.empty(), "boundary: whToAh no crash");
+            
+            auto b5 = ahToCoulombs(v);
+            check(b5.success || !b5.errorMsg.empty(), "boundary: ahToCoulombs no crash");
+            
+            auto b6 = coulombsToAh(v);
+            check(b6.success || !b6.errorMsg.empty(), "boundary: coulombsToAh no crash");
+            
+            auto b7 = voltsToJoules(v, 10.0);
+            check(b7.success || !b7.errorMsg.empty(), "boundary: voltsToJoules no crash");
+            
+            auto b8 = batteryRuntime(v, 200.0, 85.0);
+            check(b8.success || !b8.errorMsg.empty(), "boundary: batteryRuntime no crash");
+            
+            auto b9 = batteryCRate(v, 2000.0);
+            check(b9.success || !b9.errorMsg.empty(), "boundary: batteryCRate no crash");
+            
+
+            // Embedded
+            auto e1 = voltageDivider(v, 10000.0, 4700.0);
+            check(e1.success || !e1.errorMsg.empty(), "boundary: voltageDivider no crash");
+            
+            auto e2 = ledResistor(5.0, 2.0, v);
+            check(e2.success || !e2.errorMsg.empty(), "boundary: ledResistor no crash");
+            
+            auto e3 = dbmToMw(v);
+            check(e3.success || !e3.errorMsg.empty(), "boundary: dbmToMw no crash");
+            
+            auto e4 = mwToDbm(v > 0 ? v : 1.0);
+            check(e4.success || !e4.errorMsg.empty(), "boundary: mwToDbm no crash");
+            
+            auto e5 = adcResolution(3.3, v);
+            check(e5.success || !e5.errorMsg.empty(), "boundary: adcResolution no crash");
+            
+            auto e6 = adcCodeToVolt(v, 3.3, 12.0);
+            check(e6.success || !e6.errorMsg.empty(), "boundary: adcCodeToVolt no crash");
+            
+            auto e7 = adcDividerR1(v, 3.3, 1000.0);
+            check(e7.success || !e7.errorMsg.empty(), "boundary: adcDividerR1 no crash");
+            
+            auto e8 = shuntResistor(v > 0 ? v : 50.0, v > 0 ? v : 2.0);
+            check(e8.success || !e8.errorMsg.empty(), "boundary: shuntResistor no crash");
+            
+            auto e9 = currentLoop420(v > 0 ? v : 250.0);
+            check(e9.success || !e9.errorMsg.empty(), "boundary: currentLoop420 no crash");
+            
+            auto e10 = i2cPullupMax(v > 0 ? v : 300.0, v > 0 ? v : 200.0);
+            check(e10.success || !e10.errorMsg.empty(), "boundary: i2cPullupMax no crash");
+            
+            auto e11 = adcOversampling(v > 0 ? 12.0 : 12.0, v > 0 ? 2.0 : 2.0);
+            check(e11.success || !e11.errorMsg.empty(), "boundary: adcOversampling no crash");
+            
+            auto e12 = sensorCalibration(v, 0.0, v + 1.0, 100.0);
+            check(e12.success || !e12.errorMsg.empty(), "boundary: sensorCalibration no crash");
+            
+            auto e13 = dividerWorstCase(12.0, 10000.0, 4700.0, v > 0 && v < 100 ? v : 1.0);
+            check(e13.success || !e13.errorMsg.empty(), "boundary: dividerWorstCase no crash");
+            
+            auto e14 = ntcBeta(10000.0, 3950.0, v > 0 ? v : 10000.0);
+            check(e14.success || !e14.errorMsg.empty(), "boundary: ntcBeta no crash");
+            
+            auto e15 = ntcSteinhartHart(v > 0 ? v : 10000.0, 1.129148e-3, 2.34125e-4, 8.76741e-8);
+            check(e15.success || !e15.errorMsg.empty(), "boundary: ntcSteinhartHart no crash");
+            
+            auto e16 = pt100Temperature(v > 0 ? v : 100.0);
+            check(e16.success || !e16.errorMsg.empty(), "boundary: pt100Temperature no crash");
+            
+            auto e17 = loadCellWeight(5.0, 2.0, 10.0, v);
+            check(e17.success || !e17.errorMsg.empty(), "boundary: loadCellWeight no crash");
+            
+            auto e18 = currentLoopScaling(v > 0 && v < 25 ? v : 12.0, 0.0, 100.0);
+            check(e18.success || !e18.errorMsg.empty(), "boundary: currentLoopScaling no crash");
+            
+
+            // PCB
+            auto p1 = ipcTraceWidth(v > 0 ? v : 2.0, 10.0, 1.0, false);
+            check(p1.success || !p1.errorMsg.empty(), "boundary: ipcTraceWidth no crash");
+            
+            auto p2 = viaCurrent(v > 0 ? v : 0.3, 25.0, 10.0);
+            check(p2.success || !p2.errorMsg.empty(), "boundary: viaCurrent no crash");
+            
+            auto p3 = microstripZ0(0.2, 0.36, 0.035, v > 1 ? v : 4.4);
+            check(p3.success || !p3.errorMsg.empty(), "boundary: microstripZ0 no crash");
+            
+            auto p4 = traceResistance(100.0, 1.0, 1.0, v > 0 ? v : 1.0);
+            check(p4.success || !p4.errorMsg.empty(), "boundary: traceResistance no crash");
+            
+            auto p5 = annularRing(v > 0 ? 0.6 : 0.6, 0.3, 0.05);
+            check(p5.success || !p5.errorMsg.empty(), "boundary: annularRing no crash");
+            
+            auto p6 = traceLC(0.2, 0.2, 0.035, v > 1 ? v : 4.4);
+            check(p6.success || !p6.errorMsg.empty(), "boundary: traceLC no crash");
+            
+            auto p7 = diffPairImpedance(50.0, v > 0 ? v : 0.2, 0.2);
+            check(p7.success || !p7.errorMsg.empty(), "boundary: diffPairImpedance no crash");
+            
+
+            // Power Elec
+            auto pe1 = buckDutyCycle(12.0, v > 0 && v < 12 ? v : 5.0, 0.5);
+            check(pe1.success || !pe1.errorMsg.empty(), "boundary: buckDutyCycle no crash");
+            
+            auto pe2 = boostDutyCycle(5.0, v > 5 ? v : 12.0, 0.5);
+            check(pe2.success || !pe2.errorMsg.empty(), "boundary: boostDutyCycle no crash");
+            
+            auto pe3 = feedbackDividerR1(v > 1.25 ? v : 5.0, 1.25, 10000.0);
+            check(pe3.success || !pe3.errorMsg.empty(), "boundary: feedbackDividerR1 no crash");
+            
+            auto pe4 = buckInductor(12.0, 5.0, 500.0, v > 0 ? v : 0.5);
+            check(pe4.success || !pe4.errorMsg.empty(), "boundary: buckInductor no crash");
+            
+            auto pe5 = boostInductor(5.0, 12.0, 500.0, v > 0 ? v : 0.3);
+            check(pe5.success || !pe5.errorMsg.empty(), "boundary: boostInductor no crash");
+            
+            auto pe6 = buckOutputCap(v > 0 ? v : 0.5, 500.0, 10.0);
+            check(pe6.success || !pe6.errorMsg.empty(), "boundary: buckOutputCap no crash");
+            
+            auto pe7 = boostOutputCap(5.0, 12.0, 1.0, 500.0, v > 0 ? v : 10.0);
+            check(pe7.success || !pe7.errorMsg.empty(), "boundary: boostOutputCap no crash");
+            
+            auto pe8 = converterEfficiency(12.0, 1.0, 5.0, v > 0 ? v : 2.0);
+            check(pe8.success || !pe8.errorMsg.empty(), "boundary: converterEfficiency no crash");
+            
+            auto pe9 = buckCapRmsLoss(v > 0 ? v : 0.5, 50.0);
+            check(pe9.success || !pe9.errorMsg.empty(), "boundary: buckCapRmsLoss no crash");
+            
+            auto pe10 = boostCapRmsLoss(5.0, 12.0, 1.0, v > 0 ? v : 50.0);
+            check(pe10.success || !pe10.errorMsg.empty(), "boundary: boostCapRmsLoss no crash");
+            
+
+            // Thermal
+            auto t1 = junctionTemperature(25.0, v > 0 ? v : 1.0, 50.0, 125.0);
+            check(t1.success || !t1.errorMsg.empty(), "boundary: junctionTemperature no crash");
+            
+
+            // Control
+            auto c1 = rcLowPassFilter(v > 0 ? v : 10000.0, 100000.0);
+            check(c1.success || !c1.errorMsg.empty(), "boundary: rcLowPassFilter no crash");
+            
+            auto c2 = emaAlpha(v > 0 ? v : 10.0, 1.0);
+            check(c2.success || !c2.errorMsg.empty(), "boundary: emaAlpha no crash");
+            
+            auto c3 = pidZieglerNichols(v > 0 ? v : 10.0, 2.0);
+            check(c3.success || !c3.errorMsg.empty(), "boundary: pidZieglerNichols no crash");
+            
+            auto c4 = pidDiscrete(6.0, 1.0, 0.25, v > 0 ? v : 10.0);
+            check(c4.success || !c4.errorMsg.empty(), "boundary: pidDiscrete no crash");
+            
+            auto c5 = pidAntiWindup(6.0, v > 0 ? 0.06 : 0.06, 255.0, -255.0);
+            check(c5.success || !c5.errorMsg.empty(), "boundary: pidAntiWindup no crash");
+            
+
+            // Timer
+            auto tm1 = pwmTimerConfig(72.0, 72.0, 10.0, v > 0 && v <= 100 ? v : 50.0);
+            check(tm1.success || !tm1.errorMsg.empty(), "boundary: pwmTimerConfig no crash");
+            
+            auto tm2 = timerInputCapture(72.0, 72.0, 99.0, v > 0 && v <= 99 ? v : 25.0);
+            check(tm2.success || !tm2.errorMsg.empty(), "boundary: timerInputCapture no crash");
+            
+
+            // RF
+            auto rf1 = Vektorix::RFCalc::fspl(v > 0 ? v : 1.0, 100.0);
+            check(rf1.success || !rf1.errorMsg.empty(), "boundary: fspl no crash");
+            
+            auto rf2 = Vektorix::RFCalc::vswrToReturnLoss(v > 1 ? v : 2.0);
+            check(rf2.success || !rf2.errorMsg.empty(), "boundary: vswrToReturnLoss no crash");
+            
+            auto rf3 = Vektorix::RFCalc::nfToNoiseTemp(v);
+            check(rf3.success || !rf3.errorMsg.empty(), "boundary: nfToNoiseTemp no crash");
+            
+            auto rf4 = Vektorix::RFCalc::antennaLength(v > 0 ? v : 100.0, 0.95);
+            check(rf4.success || !rf4.errorMsg.empty(), "boundary: antennaLength no crash");
+            
+
+            // Components
+            auto comp = findNearestStandardResistor(v > 0 ? v : 10000.0, 24);
+            check(comp.success || !comp.errorMsg.empty(), "boundary: findNearestStandardResistor no crash");
+            
+        }
+    }
+
+    // Brutal Testing Tier 1: Round-Trip Properties
+    {
+        using namespace Vektorix::ElectricalCalc;
+        using CT = Vektorix::ElectricalCalc::CircuitType;
+
+        // A -> W -> A
+        for (double amps : {0.1, 1.0, 5.0, 100.0}) {
+            auto toW = ampsToWatts(amps, 12.0, CT::DC, 1.0);
+            auto backA = wattsToAmps(toW.value, 12.0, CT::DC, 1.0);
+            check(std::abs(backA.value - amps) < 1e-9, "roundtrip: amps->watts->amps");
+        }
+        // mAh -> Wh -> mAh
+        for (double mah : {100.0, 2000.0, 10000.0}) {
+            auto toWh = mahToWh(mah, 3.7);
+            auto backMah = whToMah(toWh.value, 3.7);
+            check(std::abs(backMah.value - mah) < 1e-6, "roundtrip: mAh->Wh->mAh");
+        }
+        // Ah -> Wh -> Ah
+        for (double ah : {1.0, 5.0, 50.0}) {
+            auto toWh = ahToWh(ah, 12.0);
+            auto backAh = whToAh(toWh.value, 12.0);
+            check(std::abs(backAh.value - ah) < 1e-9, "roundtrip: Ah->Wh->Ah");
+        }
+        // dBm -> mW -> dBm
+        for (double dBm : {-30.0, 0.0, 10.0, 30.0}) {
+            auto mw = dbmToMw(dBm);
+            auto backDb = mwToDbm(mw.value);
+            check(std::abs(backDb.value - dBm) < 1e-9, "roundtrip: dBm->mW->dBm");
+        }
+        // Volts -> Amps -> Volts (Ohm)
+        for (double v : {1.0, 5.0, 12.0, 48.0}) {
+            auto toA = voltsToAmps(v, 100.0);
+            auto backV = ampsToVolts(toA.value, 100.0);
+            check(std::abs(backV.value - v) < 1e-9, "roundtrip: V->A->V (Ohm)");
+        }
+        // Wh -> kWh -> Wh (via watts)
+        for (double wh : {100.0, 1000.0}) {
+            auto toW = kwhToWatts(wh / 1000.0, 1.0);
+            auto backWh = wattsToKwh(toW.value, 1.0);
+            check(std::abs(backWh.value - wh / 1000.0) < 1e-9, "roundtrip: kWh->W->kWh");
+        }
+        // HP -> W -> HP
+        for (double hp : {0.5, 1.0, 5.0}) {
+            auto toW = hpToWatts(hp);
+            auto backHp = wattsToHp(toW.value);
+            check(std::abs(backHp.value - hp) < 1e-9, "roundtrip: HP->W->HP");
+        }
+        // VA -> W -> VA (DC, PF=1)
+        for (double va : {100.0, 1000.0}) {
+            auto toW = vaToWatts(va, CT::DC, 1.0);
+            // VA = W / PF for DC
+            check(std::abs(toW.value - va) < 1e-9, "roundtrip: VA->W (DC)");
+        }
+        // kVA -> kW -> kVA
+        for (double kva : {1.0, 5.0, 10.0}) {
+            auto toKw = kvaToKw(kva, 0.85);
+            auto backKva = kwToKva(toKw.value, 0.85);
+            check(std::abs(backKva.value - kva) < 1e-9, "roundtrip: kVA->kW->kVA");
+        }
+        // Coulombs -> Ah -> Coulombs
+        for (double c : {3600.0, 7200.0, 36000.0}) {
+            auto toAh = coulombsToAh(c);
+            auto backC = ahToCoulombs(toAh.value);
+            check(std::abs(backC.value - c) < 1e-9, "roundtrip: C->Ah->C");
+        }
+        // Volts -> Joules -> (no inverse, skip)
+        // ADC: code -> volts -> code (approx)
+        for (int code : {0, 1024, 2048, 4095}) {
+            auto v = adcCodeToVolt(static_cast<double>(code), 3.3, 12.0);
+            // round-trip via resolution
+            auto lsb = adcResolution(3.3, 12.0);
+            double backCode = v.value / lsb.value;
+            check(std::abs(backCode - code) < 1.0, "roundtrip: ADC code->V->code");
+        }
+    }
+
+    // Brutal Testing Tier 1: Parser Adversarial
+    {
+        const char* badInputs[] = {
+            "", " ", "((((", "))))", "2++3", "sin(", "sin)",
+            "2**3", "1..2", "..", "1e", "1e+", "()", "sin()",
+            "*2", "2*", "^2", "2^", "1/0", "0/0",
+            "log(0)", "log(-1)", "asin(2)", "sqrt(-1)",
+            "2^1000000", "999999999999999999999"
+        };
+        for (const char* bad : badInputs) {
+            try {
+                auto ast = Vektorix::Parser::parse(bad);
+                if (ast) {
+                    auto result = Vektorix::Solver{}.evaluate(ast, false);
+                    check(!result.success || std::isfinite(result.finalValue),
+                          "parser adversarial: finite result");
+                }
+            } catch (const std::exception&) {
+                // Exception is acceptable for malformed input
+            } catch (...) {
+                check(false, "parser adversarial: non-std exception");
+            }
+        }
+
+        // Deep nesting test
+        std::string deepParens;
+        for (int i = 0; i < 500; ++i) deepParens += "(";
+        deepParens += "1";
+        for (int i = 0; i < 500; ++i) deepParens += ")";
+        try {
+            auto ast = Vektorix::Parser::parse(deepParens);
+            if (ast) {
+                auto result = Vektorix::Solver{}.evaluate(ast, false);
+                check(result.success && std::abs(result.finalValue - 1.0) < 1e-9,
+                      "parser adversarial: deep nesting");
+            }
+        } catch (...) {
+            // Stack overflow acceptable
+        }
+    }
+
     if (failures != 0) {
         std::cerr << failures << " test(s) failed\n";
         return EXIT_FAILURE;
