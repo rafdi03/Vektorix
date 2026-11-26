@@ -866,6 +866,63 @@ inline CalcResult feedbackDividerR1(double voutTarget, double vref,
     return res;
 }
 
+// Induktor buck: L = (Vin - Vout) x Vout / (Vin x fsw x I_ripple).
+inline CalcResult buckInductor(double vin, double vout, double fswKhz,
+                               double iRipple) {
+    if (vin <= 0.0 || vout <= 0.0 || fswKhz <= 0.0 || iRipple <= 0.0)
+        return makeError("Semua input harus lebih besar dari 0");
+    if (vout >= vin) return makeError("Vout harus lebih kecil dari Vin (buck)");
+    const double fsw = fswKhz * 1000.0;
+    const double lMicro = ((vin - vout) * vout) / (vin * fsw * iRipple) * 1e6;
+    CalcResult res = makeResult(lMicro, "uH",
+                                "L = (Vin - Vout) x Vout / (Vin x fsw x I_ripple)");
+    res.note = "Pilih induktor standar >= " + fmtNumber(lMicro, 8) +
+               " uH; rating saturasi Isat harus > I_out + I_ripple/2";
+    return res;
+}
+
+// Induktor boost: L = Vin x (Vout - Vin) / (Vout x fsw x I_ripple).
+inline CalcResult boostInductor(double vin, double vout, double fswKhz,
+                                double iRipple) {
+    if (vin <= 0.0 || vout <= 0.0 || fswKhz <= 0.0 || iRipple <= 0.0)
+        return makeError("Semua input harus lebih besar dari 0");
+    if (vout <= vin) return makeError("Vout harus lebih besar dari Vin (boost)");
+    const double fsw = fswKhz * 1000.0;
+    const double lMicro = (vin * (vout - vin)) / (vout * fsw * iRipple) * 1e6;
+    CalcResult res = makeResult(lMicro, "uH",
+                                "L = Vin x (Vout - Vin) / (Vout x fsw x I_ripple)");
+    res.note = "Pilih induktor >= " + fmtNumber(lMicro, 8) +
+               " uH; rating arus DC harus > arus input (bukan arus output)";
+    return res;
+}
+
+// Konfigurasi register timer PWM 16-bit (STM32/AVR style).
+inline CalcResult pwmTimerConfig(double clkMhz, double prescaler,
+                                 double pwmFreqKhz, double dutyPercent) {
+    if (clkMhz <= 0.0 || pwmFreqKhz <= 0.0)
+        return makeError("F_clk dan F_pwm harus lebih besar dari 0");
+    if (!isWholeNumber(prescaler))
+        return makeError("Prescaler harus bilangan bulat");
+    const int psc = static_cast<int>(std::lround(prescaler));
+    if (psc < 1) return makeError("Prescaler minimal 1");
+    if (dutyPercent < 0.0 || dutyPercent > 100.0)
+        return makeError("Duty cycle harus di antara 0 dan 100 %");
+    const double arrExact =
+        clkMhz * 1e6 / (static_cast<double>(psc) * pwmFreqKhz * 1000.0) - 1.0;
+    if (arrExact < 0.0 || arrExact > 65535.0)
+        return makeError("ARR di luar batas 16-bit (0-65535); ubah prescaler/frekuensi");
+    const long arr = std::lround(arrExact);
+    const long ccr = std::lround(static_cast<double>(arr + 1) *
+                                 dutyPercent / 100.0);
+    CalcResult res = makeResult(static_cast<double>(arr), "ARR",
+                                "ARR = (F_clk / (Prescaler x F_pwm)) - 1");
+    res.showEngineering = false;
+    res.note = "ARR = " + std::to_string(arr) + ", CCR = " +
+               std::to_string(ccr) + ", resolusi efektif = " +
+               fmtNumber(std::log2(static_cast<double>(arr + 1)), 6) + " bit";
+    return res;
+}
+
 // --- Registry untuk UI ----------------------------------------------------
 // Satu tempat untuk menambah kalkulator baru; main.cpp tidak perlu diubah.
 
@@ -1018,6 +1075,12 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {12.0, 10000.0, 4700.0, 1.0}, false,
          [](const double* in, CircuitType, double) {
              return dividerWorstCase(in[0], in[1], in[2], in[3]); }},
+        {"Embedded", "Konfigurasi Timer PWM", 4,
+         {"F_clk (MHz)", "Prescaler", "F_pwm (kHz)", "Duty (%)"},
+         {72.0, 72.0, 10.0, 50.0}, false,
+         [](const double* in, CircuitType, double) {
+             return pwmTimerConfig(in[0], in[1], in[2], in[3]); },
+         {false, true, false, false}},
 
         {"Sensor & ADC", "ADC Resolusi (LSB)", 2,
          {"V_ref (V)", "Jumlah bit (N)", "", ""},
@@ -1141,6 +1204,16 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {5.0, 1.25, 10000.0, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return feedbackDividerR1(in[0], in[1], in[2]); }},
+        {"Power Elektronika", "Buck Induktor (L)", 4,
+         {"Vin (V)", "Vout (V)", "fsw (kHz)", "I_ripple (A)"},
+         {12.0, 5.0, 500.0, 0.5}, false,
+         [](const double* in, CircuitType, double) {
+             return buckInductor(in[0], in[1], in[2], in[3]); }},
+        {"Power Elektronika", "Boost Induktor (L)", 4,
+         {"Vin (V)", "Vout (V)", "fsw (kHz)", "I_ripple (A)"},
+         {5.0, 12.0, 500.0, 0.3}, false,
+         [](const double* in, CircuitType, double) {
+             return boostInductor(in[0], in[1], in[2], in[3]); }},
     };
     return specs;
 }

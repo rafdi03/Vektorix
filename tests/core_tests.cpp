@@ -727,6 +727,48 @@ int main() {
               "registry: 55+ calculators after phase 8");
     }
 
+    // Fase 9: induktor SMPS dan konfigurasi timer PWM.
+    {
+        using namespace Vektorix::ElectricalCalc;
+
+        // Buck 12->5 V, 500 kHz, ripple 0.5 A -> 11.667 uH
+        auto buckL = buckInductor(12.0, 5.0, 500.0, 0.5);
+        check(buckL.success && std::abs(buckL.value - 11.6667) < 0.01,
+              "inductor: buck 12->5V 500kHz");
+        check(!buckInductor(5.0, 12.0, 500.0, 0.5).success,
+              "inductor: reject buck with Vout >= Vin");
+
+        // Boost 5->12 V, 500 kHz, ripple 0.3 A -> 19.444 uH
+        auto boostL = boostInductor(5.0, 12.0, 500.0, 0.3);
+        check(boostL.success && std::abs(boostL.value - 19.4444) < 0.01,
+              "inductor: boost 5->12V 500kHz");
+        check(!boostInductor(12.0, 5.0, 500.0, 0.3).success,
+              "inductor: reject boost with Vout <= Vin");
+
+        // 72 MHz / 72 / 10 kHz -> ARR 99, CCR 50 @ 50 %
+        auto pwm = pwmTimerConfig(72.0, 72.0, 10.0, 50.0);
+        check(pwm.success && std::abs(pwm.value - 99.0) < 1e-12,
+              "pwm: ARR for 72MHz/72/10kHz");
+        check(pwm.note.find("ARR = 99") != std::string::npos,
+              "pwm: ARR in note");
+        check(pwm.note.find("CCR = 50") != std::string::npos,
+              "pwm: CCR in note for 50%");
+
+        auto pwm25 = pwmTimerConfig(72.0, 72.0, 10.0, 25.0);
+        check(pwm25.note.find("CCR = 25") != std::string::npos,
+              "pwm: CCR in note for 25%");
+
+        check(!pwmTimerConfig(72.0, 0.0, 10.0, 50.0).success,
+              "pwm: reject prescaler 0");
+        check(!pwmTimerConfig(72.0, 72.0, 10.0, 101.0).success,
+              "pwm: reject duty > 100%");
+        check(!pwmTimerConfig(72.0, 1.0, 0.5, 50.0).success,
+              "pwm: reject ARR overflow 16-bit");
+
+        check(calculatorSpecs().size() >= 58,
+              "registry: 58+ calculators after phase 9");
+    }
+
     // Validasi Qalculate & Embedded Engine
     // 1. Parser Hexadecimal & Binary
     checkValue("0x10 + 5", 21.0);
