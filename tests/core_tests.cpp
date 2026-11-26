@@ -877,12 +877,12 @@ int main() {
         check(!pidAntiWindup(6.0, 0.0, 255.0, -255.0).success,
               "anti-windup: reject zero Ki");
 
-        // L = 0.2 * (ln(2*7.874/7.874) + 0.5) ~= 0.2386 nH/inch
+        // L = Z0 * sqrt(Er_eff) / 11.8 ≈ 9.1 nH/inch
         auto lc = traceLC(0.2, 0.2, 0.035, 4.4);
-        check(lc.success && lc.value > 0.1 && lc.value < 1.0,
+        check(lc.success && lc.value > 5.0 && lc.value < 10.0,
               "trace L/C: inductance range");
-        check(lc.note.find("pF/inch") != std::string::npos,
-              "trace L/C: capacitance note");
+        check(lc.note.find("Z0") != std::string::npos,
+              "trace L/C: impedance note");
         check(!traceLC(0.2, 0.2, 0.035, 1.0).success,
               "trace L/C: reject Er <= 1");
 

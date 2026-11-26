@@ -1018,7 +1018,7 @@ inline CalcResult pidAntiWindup(double kp, double ki, double maxOutput,
     return res;
 }
 
-// Trace L/C microstrip per inch (IPC-2141).
+// Trace L/C microstrip per inch (IPC-2141) — model fisik transmission line.
 inline CalcResult traceLC(double traceWidthMm, double dielectricHeightMm,
                           double traceThickMm, double er) {
     if (traceWidthMm <= 0.0 || dielectricHeightMm <= 0.0 ||
@@ -1027,18 +1027,20 @@ inline CalcResult traceLC(double traceWidthMm, double dielectricHeightMm,
     const double wMils = traceWidthMm * 39.3701;
     const double hMils = dielectricHeightMm * 39.3701;
     const double tMils = traceThickMm * 39.3701;
+    const double ratio = 5.98 * hMils / (0.8 * wMils + tMils);
+    if (ratio <= 1.0) return makeError("Geometri trace tidak valid (ratio <= 1)");
     const double cPF_inch =
-        (0.67 * (er + 1.41)) /
-        std::log(5.98 * hMils / (0.8 * wMils + tMils));
-    const double lNH_inch = 0.0002 * 1000.0 *
-                            (std::log(2.0 * hMils / wMils) + 0.5);
+        (0.67 * (er + 1.41)) / std::log(ratio);
+    const double z0 = (87.0 / std::sqrt(er + 1.41)) * std::log(ratio);
+    const double erEff = (er + 1.0) / 2.0;
+    const double lNH_inch = z0 * std::sqrt(erEff) / 11.8;
     CalcResult res = makeResult(lNH_inch, "nH/inch",
-                                "C = 0.67(Er+1.41) / ln(5.98h/(0.8w+t)),  "
-                                "L = 0.2 x (ln(2h/w) + 0.5) nH/inch");
+                                "L = Z0 x sqrt(Er_eff) / 11.8,  "
+                                "C = 0.67(Er+1.41) / ln(5.98h/(0.8w+t))");
     res.note = "Kapasitansi = " + fmtNumber(cPF_inch, 6) + " pF/inch.\n" +
-               "Propagation delay = " +
-               fmtNumber(std::sqrt(lNH_inch * cPF_inch) * 3.16227766e-2, 6) +
-               " ns/inch.";
+               "Impedansi (Z0) = " + fmtNumber(z0, 6) + " Ohm.\n" +
+               "Propagation delay = " + fmtNumber(std::sqrt(erEff) * 85.0, 3) +
+               " ps/inch.";
     return res;
 }
 
