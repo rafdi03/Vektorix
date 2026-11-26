@@ -7,6 +7,9 @@
 #include <vector>
 #include <numbers>
 
+#include "calc_result.hpp"
+#include "rf_math.hpp"
+
 namespace Vektorix {
 
 struct ComplexPhasor {
@@ -189,22 +192,8 @@ namespace ElectricalCalc {
 
 enum class CircuitType { DC, AC_1PHASE, AC_3PHASE };
 
-struct CalcResult {
-    double value = 0.0;
-    std::string unit;
-    std::string formula;
-    std::string note;              // Info tambahan (mis. disipasi daya, margin)
-    bool showEngineering = true;   // Suhu tidak cocok dengan prefix SI
-    bool success = false;
-    std::string errorMsg;
-};
-
-// Format angka ringkas (maks. 10 digit signifikan) untuk teks formula/catatan.
-inline std::string fmtNumber(double value, int precision = 10) {
-    std::ostringstream oss;
-    oss << std::setprecision(precision) << std::defaultfloat << value;
-    return oss.str();
-}
+using CalcResult = Vektorix::CalcResult;
+using Vektorix::fmtNumber;
 
 inline CalcResult makeResult(double value, const char* unit, const char* formula) {
     CalcResult res;
@@ -1512,6 +1501,26 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {6.0, 0.06, 255.0, -255.0}, false,
          [](const double* in, CircuitType, double) {
              return pidAntiWindup(in[0], in[1], in[2], in[3]); }},
+         {"Radio & RF", "Free Space Path Loss", 2,
+          {"Jarak (km)", "Frekuensi (MHz)", "", ""},
+          {1.0, 100.0, 0.0, 0.0}, false,
+          [](const double* in, CircuitType, double) {
+              return Vektorix::RFCalc::fspl(in[0], in[1]); }},
+         {"Radio & RF", "VSWR to Return Loss", 1,
+          {"VSWR", "", "", ""},
+          {2.0, 0.0, 0.0, 0.0}, false,
+          [](const double* in, CircuitType, double) {
+              return Vektorix::RFCalc::vswrToReturnLoss(in[0]); }},
+         {"Radio & RF", "Noise Figure to Temp", 1,
+          {"NF (dB)", "", "", ""},
+          {3.0, 0.0, 0.0, 0.0}, false,
+          [](const double* in, CircuitType, double) {
+              return Vektorix::RFCalc::nfToNoiseTemp(in[0]); }},
+         {"Radio & RF", "Antenna Wavelength", 2,
+          {"Frekuensi (MHz)", "Velocity Factor", "", ""},
+          {100.0, 0.95, 0.0, 0.0}, false,
+          [](const double* in, CircuitType, double) {
+              return Vektorix::RFCalc::antennaLength(in[0], in[1]); }},
     };
     return specs;
 }

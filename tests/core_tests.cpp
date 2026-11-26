@@ -1073,6 +1073,35 @@ int main() {
               "embedded: UART reject zero clock");
     }
 
+    // Fase B: Radio & RF.
+    {
+        using namespace Vektorix::RFCalc;
+
+        // FSPL: 1 km, 100 MHz -> 20log(1)+20log(100)+32.44 = 0+40+32.44 = 72.44 dB
+        auto fs = fspl(1.0, 100.0);
+        check(fs.success && std::abs(fs.value - 72.44) < 1e-9,
+              "rf: FSPL 1km 100MHz");
+        check(!fspl(0.0, 100.0).success, "rf: FSPL reject zero distance");
+
+        // VSWR 2.0 -> RL = -20log(1/3) = 9.542 dB
+        auto rl = vswrToReturnLoss(2.0);
+        check(rl.success && std::abs(rl.value - 9.5424) < 0.001,
+              "rf: VSWR 2 -> RL 9.54 dB");
+        check(!vswrToReturnLoss(0.5).success, "rf: VSWR reject < 1");
+
+        // NF 3 dB -> T = 290*(10^0.3 - 1) = 290*(1.995-1) = 288.6 K
+        auto nt = nfToNoiseTemp(3.0);
+        check(nt.success && std::abs(nt.value - 288.6) < 1.0,
+              "rf: NF 3dB -> noise temp");
+
+        // Antenna: 100 MHz, VF 0.95 -> lambda = 2.848 m; quarter = 0.712 m
+        auto ant = antennaLength(100.0, 0.95);
+        check(ant.success && ant.value > 2.8 && ant.value < 2.9,
+              "rf: antenna wavelength 100MHz");
+        check(ant.note.find("Quarter-wave") != std::string::npos,
+              "rf: antenna quarter-wave note");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " test(s) failed\n";
         return EXIT_FAILURE;
