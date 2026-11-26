@@ -1633,6 +1633,7 @@ int main() {
                 static double powerFactor = 1.0;
                 static int resultIndex = -1;
                 static CalcResult lastResult;
+                static double copyFeedbackUntil = -1.0;
 
                 if (!calcValuesReady) {
                     calcValues.assign(specs.size() * 4, 0.0);
@@ -1718,6 +1719,20 @@ int main() {
                         ImGui::TextColored(ImVec4(0.20f, 0.90f, 0.50f, 1.0f),
                                            "%.10g %s", lastResult.value,
                                            lastResult.unit.c_str());
+                        ImGui::SameLine();
+                        if (ImGui::Button("Copy Hasil")) {
+                            const std::string clipText =
+                                Vektorix::ElectricalCalc::fmtNumber(
+                                    lastResult.value) +
+                                " " + lastResult.unit;
+                            ImGui::SetClipboardText(clipText.c_str());
+                            copyFeedbackUntil = ImGui::GetTime() + 1.5;
+                        }
+                        if (ImGui::GetTime() < copyFeedbackUntil) {
+                            ImGui::SameLine();
+                            ImGui::TextColored(ImVec4(0.40f, 0.90f, 0.60f, 1.0f),
+                                               "Tersalin!");
+                        }
                         ImGui::TextDisabled("Rumus: %s",
                                             lastResult.formula.c_str());
                         if (!lastResult.note.empty()) {
