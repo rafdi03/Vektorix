@@ -1541,6 +1541,42 @@ int main() {
             check(gbad == 0, "golden: snapshot regression (bad=" + std::to_string(gbad) + "/" + std::to_string(gtotal) + ")");
     }
 
+    // RF Systems & EMC (Phase 15).
+    {
+        using namespace Vektorix::RFCalc;
+
+        auto ofdm = ofdmParams(20.0, 1024.0, 0.25);
+        check(ofdm.success && std::abs(ofdm.value - 19.53125) < 1e-9, "rf2: OFDM SCS");
+        check(ofdm.note.find("CP length") != std::string::npos, "rf2: OFDM note");
+        check(!ofdmParams(20.0, 0, 0.25).success, "rf2: OFDM reject zero FFT");
+
+        auto gsm = gsmTimeSlot(0.577, 30.5, 156.25);
+        check(gsm.success && gsm.value > 200 && gsm.value < 300, "rf2: GSM time slot bit rate");
+        check(!gsmTimeSlot(0.577, 600, 156.25).success, "rf2: GSM guard >= slot");
+
+        auto fdma = fdmaCapacity(200.0, 25.0, 5.0);
+        check(fdma.success && std::abs(fdma.value - 6.0) < 1e-9, "rf2: FDMA 6 channels");
+
+        auto fft = fftParameters(48.0, 1024);
+        check(fft.success && std::abs(fft.value - 46.875) < 1e-9, "rf2: FFT resolution");
+        check(fft.note.find("Nyquist") != std::string::npos, "rf2: FFT nyquist note");
+        check(!fftParameters(48.0, 1000).success, "rf2: FFT reject non-power-of-2");
+
+        auto se = shieldingEffectiveness(100.0, 1.0, 1.0);
+        check(se.success && se.value > 200, "rf2: shielding effectiveness");
+        check(!shieldingEffectiveness(100.0, 0, 1.0).success, "rf2: SE reject zero thickness");
+
+        auto re = radiatedEmission(100.0, 1.0, 10.0, 3.0);
+        check(re.success && re.value > 0, "rf2: radiated emission");
+        check(!radiatedEmission(100.0, 1.0, 10.0, 0.0).success, "rf2: radiated reject zero distance");
+
+        auto xt = crosstalkNext(0.2, 0.2, 1.0, 0.5);
+        check(xt.success, "rf2: crosstalk NEXT");
+        check(xt.note.find("s/h") != std::string::npos, "rf2: crosstalk note");
+
+        check(Vektorix::ElectricalCalc::calculatorSpecs().size() >= 83, "registry: 83+ calculators after RF2");
+    }
+
     if (failures != 0) {
         std::cerr << failures << " test(s) failed\n";
         return EXIT_FAILURE;

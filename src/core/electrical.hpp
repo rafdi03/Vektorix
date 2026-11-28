@@ -1573,6 +1573,45 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
           [](const double* in, CircuitType, double) {
               return findNearestStandardResistor(in[0], static_cast<int>(std::lround(in[1]))); },
           {false, true, false, false}},
+          {"Telecom & EMC", "OFDM Parameters", 3,
+           {"Bandwidth (MHz)", "FFT Size (N)", "CP Ratio (0-1)", ""},
+           {20.0, 1024.0, 0.25, 0.0}, false,
+           [](const double* in, CircuitType, double) {
+               return Vektorix::RFCalc::ofdmParams(in[0], in[1], in[2]); },
+           {false, true, false, false}},
+          {"Telecom & EMC", "GSM TDMA Time Slot", 3,
+           {"Slot Duration (ms)", "Guard Period (us)", "Bits per Slot", ""},
+           {0.577, 30.5, 156.25, 0.0}, false,
+           [](const double* in, CircuitType, double) {
+               return Vektorix::RFCalc::gsmTimeSlot(in[0], in[1], in[2]); }},
+          {"Telecom & EMC", "FDMA Channel Capacity", 3,
+           {"Total BW (kHz)", "Channel Spacing (kHz)", "Guard Band (kHz)", ""},
+           {200.0, 25.0, 5.0, 0.0}, false,
+           [](const double* in, CircuitType, double) {
+               return Vektorix::RFCalc::fdmaCapacity(in[0], in[1], in[2]); }},
+
+          {"Signal Processing", "FFT Parameters", 2,
+           {"Sampling Rate (kHz)", "FFT Size (N)", "", ""},
+           {48.0, 1024.0, 0.0, 0.0}, false,
+           [](const double* in, CircuitType, double) {
+               return Vektorix::RFCalc::fftParameters(in[0], static_cast<int>(std::lround(in[1]))); },
+           {false, true, false, false}},
+
+          {"EMC & Shielding", "Shielding Effectiveness", 3,
+           {"Frekuensi (MHz)", "Ketebalan (mm)", "Sigma rel (vs Cu)", ""},
+           {100.0, 1.0, 1.0, 0.0}, false,
+           [](const double* in, CircuitType, double) {
+               return Vektorix::RFCalc::shieldingEffectiveness(in[0], in[1], in[2]); }},
+          {"EMC & Shielding", "Radiated Emission (Loop)", 4,
+           {"Frekuensi (MHz)", "Loop Area (cm2)", "Arus (mA)", "Jarak (m)"},
+           {100.0, 1.0, 10.0, 3.0}, false,
+           [](const double* in, CircuitType, double) {
+               return Vektorix::RFCalc::radiatedEmission(in[0], in[1], in[2], in[3]); }},
+          {"EMC & Shielding", "Crosstalk (NEXT)", 4,
+           {"Spacing (mm)", "Height (mm)", "Rise Time (ns)", "Prop Delay (ns)"},
+           {0.2, 0.2, 1.0, 0.5}, false,
+           [](const double* in, CircuitType, double) {
+               return Vektorix::RFCalc::crosstalkNext(in[0], in[1], in[2], in[3]); }},
     };
     return specs;
 }
