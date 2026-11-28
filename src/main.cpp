@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <cstdint>
 #include <chrono>
+#include <ctime>
 #include <future>
 #include <complex>
 #include <numbers>
@@ -27,6 +28,7 @@
 #include "core/calculus.hpp"
 #include "core/function_table.hpp"
 #include "core/electrical.hpp"
+#include "core/calc_history.hpp"
 #include "core/embedded_qalculate.hpp"
 #include "core/advanced_math.hpp"
 #include "core/advanced_calculus.hpp"
@@ -522,9 +524,12 @@ int main() {
     }
     keyMapper.loadFromFile((assetsDir / "keybindings.json").string());
 
+    static std::vector<Vektorix::CalcHistory::Entry> calcMainHistory;
+    const std::string historyPath = (assetsDir / "history.txt").string();
+    calcMainHistory = Vektorix::CalcHistory::loadFromFile(historyPath);
+
     char inputBuf[1024] = "";
     int cursorPos = (int)std::strlen(inputBuf);
-    static std::vector<std::pair<std::string, std::string>> calcMainHistory;
 
     char yFuncs[3][256] = { "sin(2 * x) * exp(-0.12 * x^2)", "0.2 * x^2 - 2", "cos(x)" };
     bool yEnabled[3] = {true, true, false};
@@ -1058,13 +1063,22 @@ int main() {
                 ImGui::TextDisabled("Masukkan ekspresi matematika untuk mulai menghitung.");
             }
             if (!calcMainHistory.empty() && ImGui::CollapsingHeader("Riwayat Perhitungan")) {
+                static char histSearch[64] = "";
+                ImGui::InputTextWithHint("##histSearch", "Cari...", histSearch, sizeof(histSearch));
+                std::string searchLower = histSearch;
+                std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(), ::tolower);
                 for (auto it = calcMainHistory.rbegin(); it != calcMainHistory.rend(); ++it) {
-                    ImGui::Text("%s", it->first.c_str());
+                    if (!searchLower.empty()) {
+                        std::string exprLower = it->expression;
+                        std::transform(exprLower.begin(), exprLower.end(), exprLower.begin(), ::tolower);
+                        if (exprLower.find(searchLower) == std::string::npos) continue;
+                    }
+                    ImGui::Text("%s", it->expression.c_str());
                     ImGui::SameLine();
-                    ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.5f, 1.0f), "= %s", it->second.c_str());
+                    ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.5f, 1.0f), "= %s", it->result.c_str());
                     ImGui::SameLine();
-                    if (ImGui::SmallButton(("Muat##" + it->first).c_str())) {
-                        std::strncpy(inputBuf, it->first.c_str(), sizeof(inputBuf) - 1);
+                    if (ImGui::SmallButton(("Muat##" + it->expression).c_str())) {
+                        std::strncpy(inputBuf, it->expression.c_str(), sizeof(inputBuf) - 1);
                         inputBuf[sizeof(inputBuf) - 1] = '\0';
                         cursorPos = (int)std::strlen(inputBuf);
                     }
@@ -1220,8 +1234,18 @@ int main() {
                     std::string rtext = lastResult.isTextResult && !lastResult.textValue.empty()
                         ? lastResult.textValue
                         : (std::ostringstream{} << std::setprecision(12) << lastResult.finalValue).str();
-                    calcMainHistory.push_back({std::string(inputBuf), rtext});
+                    Vektorix::CalcHistory::Entry he;
+                    he.expression = std::string(inputBuf);
+                    he.result = rtext;
+                    {
+                        std::time_t t = std::time(nullptr);
+                        char buf[32];
+                        std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", std::localtime(&t));
+                        he.timestamp = buf;
+                    }
+                    calcMainHistory.push_back(he);
                     if (calcMainHistory.size() > 50) calcMainHistory.erase(calcMainHistory.begin());
+                    Vektorix::CalcHistory::saveToFile(historyPath, calcMainHistory);
                     // Mulai ulang: kosongkan input agar user bisa langsung mengetik baru
                     inputBuf[0] = '\0';
                     cursorPos = 0;
@@ -1241,8 +1265,18 @@ int main() {
                     std::string rtext = lastResult.isTextResult && !lastResult.textValue.empty()
                         ? lastResult.textValue
                         : (std::ostringstream{} << std::setprecision(12) << lastResult.finalValue).str();
-                    calcMainHistory.push_back({std::string(inputBuf), rtext});
+                    Vektorix::CalcHistory::Entry he;
+                    he.expression = std::string(inputBuf);
+                    he.result = rtext;
+                    {
+                        std::time_t t = std::time(nullptr);
+                        char buf[32];
+                        std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M", std::localtime(&t));
+                        he.timestamp = buf;
+                    }
+                    calcMainHistory.push_back(he);
                     if (calcMainHistory.size() > 50) calcMainHistory.erase(calcMainHistory.begin());
+                    Vektorix::CalcHistory::saveToFile(historyPath, calcMainHistory);
                     // Mulai ulang: kosongkan input agar user bisa langsung mengetik baru
                     inputBuf[0] = '\0';
                     cursorPos = 0;
