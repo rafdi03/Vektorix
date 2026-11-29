@@ -34,7 +34,7 @@ public:
                          const std::unordered_map<std::string, double>& variables = {}) {
         SolveResult res;
         try {
-            if (!root) throw std::runtime_error("Ekspresi kosong");
+            if (!root) throw std::runtime_error("Empty expression");
             res.finalValue = evalNode(root, res.steps, degreeMode, variables);
             res.success = true;
         } catch (const std::exception& ex) {
@@ -59,7 +59,7 @@ private:
             throw std::runtime_error("Isi nilai pada kotak template terlebih dahulu");
 
         if (node->type == NodeType::NUMBER) {
-            if (!std::isfinite(node->value)) throw std::runtime_error("Angka di luar rentang");
+            if (!std::isfinite(node->value)) throw std::runtime_error("Number out of range");
             return node->value;
         }
 
@@ -68,14 +68,14 @@ private:
         }
 
         if (node->type == NodeType::VARIABLE) {
-            // Coba pencarian sensitif huruf terlebih dahulu
+            // Try case-sensitive search first
             auto variable = variables.find(node->text);
             if (variable != variables.end()) {
                 if (!std::isfinite(variable->second))
                     throw std::runtime_error("Nilai variabel tidak valid: " + node->text);
                 return variable->second;
             }
-            // Coba pencarian case-insensitive (X == x, PI == pi, dll.)
+            // Try case-insensitive search (X == x, PI == pi, etc.)
             std::string lowerText = node->text;
             std::transform(lowerText.begin(), lowerText.end(), lowerText.begin(),
                 [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
@@ -118,11 +118,11 @@ private:
                 if (arg < 1.0) throw std::runtime_error("Domain acosh harus >= 1");
                 out = std::acosh(arg);
             } else if (node->text == "atanh") {
-                if (std::abs(arg) >= 1.0) throw std::runtime_error("Domain atanh harus di antara -1 dan 1");
+                if (std::abs(arg) >= 1.0) throw std::runtime_error("atanh domain must be between -1 and 1");
                 out = std::atanh(arg);
             }
             else if (node->text == "sqrt") {
-                if (arg < 0) throw std::runtime_error("Akar bilangan negatif (gunakan mode kompleks)");
+                if (arg < 0) throw std::runtime_error("Negative root (use complex mode)");
                 out = std::sqrt(arg);
             } else if (node->text == "cbrt") {
                 out = std::cbrt(arg);
@@ -153,10 +153,10 @@ private:
                 throw std::runtime_error("Fungsi tidak dikenal: " + node->text);
             }
             if ((node->text == "asin" || node->text == "acos") && std::abs(arg) > 1.0)
-                throw std::runtime_error("Argumen " + node->text + " harus berada di antara -1 dan 1");
-            if (!std::isfinite(out)) throw std::runtime_error("Hasil fungsi di luar domain bilangan real");
+                throw std::runtime_error("Argument " + node->text + " must be between -1 and 1");
+            if (!std::isfinite(out)) throw std::runtime_error("Function result out of real domain");
 
-            steps.push_back("Hitung fungsi " + node->text + "(" + fmt(arg) + ") = " + fmt(out));
+            steps.push_back("Evaluate function " + node->text + "(" + fmt(arg) + ") = " + fmt(out));
             return out;
         }
 
@@ -164,7 +164,7 @@ private:
             double degree = evalNode(node->left, steps, deg, variables);
             double radicand = evalNode(node->right, steps, deg, variables);
             if (!std::isfinite(degree) || degree == 0.0)
-                throw std::runtime_error("Derajat akar tidak boleh nol");
+                throw std::runtime_error("Root degree must not be zero");
             if (std::floor(degree) != degree)
                 throw std::runtime_error("Derajat akar harus bilangan bulat");
             if (radicand < 0.0 && std::fmod(std::abs(degree), 2.0) == 0.0)
@@ -173,7 +173,7 @@ private:
                 ? -std::pow(-radicand, 1.0 / degree)
                 : std::pow(radicand, 1.0 / degree);
             if (!std::isfinite(out))
-                throw std::runtime_error("Hasil akar di luar rentang bilangan real");
+                throw std::runtime_error("Root result out of real number range");
             steps.push_back("Akar pangkat " + fmt(degree) + " dari " + fmt(radicand) + " = " + fmt(out));
             return out;
         }
@@ -197,7 +197,7 @@ private:
             } else {
                 throw std::runtime_error("Operator tidak dikenal: " + node->text);
             }
-            if (!std::isfinite(out)) throw std::runtime_error("Hasil operasi di luar rentang bilangan real");
+            if (!std::isfinite(out)) throw std::runtime_error("Operation result out of real range");
 
             steps.push_back("Operasi: " + fmt(l) + " " + node->text + " " + fmt(r) + " = " + fmt(out));
             return out;

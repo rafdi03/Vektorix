@@ -60,7 +60,7 @@ public:
                                               std::complex<double> value) {
         ComplexExpressionResult result;
         try {
-            if (!parsed.ast) throw std::runtime_error("Ekspresi kompleks kosong.");
+            if (!parsed.ast) throw std::runtime_error("Empty complex expression.");
             result.value = walkNode(parsed.ast, parsed.variable, value);
             result.success = true;
         } catch (const std::exception& error) {
@@ -167,7 +167,7 @@ private:
             const C degree = walkNode(node->left, variable, value);
             const C radicand = walkNode(node->right, variable, value);
             if (std::abs(degree) == 0.0)
-                throw std::runtime_error("Derajat akar tidak boleh nol.");
+                throw std::runtime_error("Root degree must not be zero.");
             return std::pow(radicand, C{1.0, 0.0} / degree);
         }
 

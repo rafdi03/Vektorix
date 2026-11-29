@@ -226,9 +226,9 @@ inline bool validPowerFactor(double pf) {
 // --- Power & arus ---------------------------------------------------------
 
 inline CalcResult ampsToWatts(double amps, double volts, CircuitType type, double pf) {
-    if (amps < 0.0 || volts < 0.0) return makeError("Arus dan tegangan tidak boleh negatif");
+    if (amps < 0.0 || volts < 0.0) return makeError("Current and voltage must not be negative");
     if (type != CircuitType::DC && !validPowerFactor(pf))
-        return makeError("Power factor harus di antara 0 dan 1");
+        return makeError("Power factor must be between 0 and 1");
     const double value = volts * amps * powerMultiplier(type, pf);
     const char* formula = (type == CircuitType::DC)
         ? "P(W) = V(V) x I(A)"
@@ -252,7 +252,7 @@ inline CalcResult ampsToKw(double amps, double volts, CircuitType type, double p
 }
 
 inline CalcResult ampsToVa(double amps, double volts, CircuitType type) {
-    if (amps < 0.0 || volts < 0.0) return makeError("Arus dan tegangan tidak boleh negatif");
+    if (amps < 0.0 || volts < 0.0) return makeError("Current and voltage must not be negative");
     const double value = volts * amps * phaseFactor(type);
     const char* formula = (type == CircuitType::AC_3PHASE)
         ? "S(VA) = sqrt(3) x V(V) x I(A)"
@@ -272,12 +272,12 @@ inline CalcResult ampsToKva(double amps, double volts, CircuitType type) {
 }
 
 inline CalcResult wattsToAmps(double watts, double volts, CircuitType type, double pf) {
-    if (watts < 0.0 || volts < 0.0) return makeError("Daya dan tegangan tidak boleh negatif");
+    if (watts < 0.0 || volts < 0.0) return makeError("Power and voltage must not be negative");
     if (type != CircuitType::DC && !validPowerFactor(pf))
-        return makeError("Power factor harus di antara 0 dan 1");
+        return makeError("Power factor must be between 0 and 1");
     const double multiplier = powerMultiplier(type, pf);
     if (volts == 0.0 || multiplier == 0.0)
-        return makeError("Tegangan atau PF tidak boleh 0");
+        return makeError("Voltage or PF must not be 0");
     const char* formula = (type == CircuitType::DC)
         ? "I(A) = P(W) / V(V)"
         : (type == CircuitType::AC_1PHASE
@@ -299,29 +299,29 @@ inline CalcResult kwToAmps(double kw, double volts, CircuitType type, double pf)
 }
 
 inline CalcResult vaToWatts(double va, CircuitType type, double pf) {
-    if (va < 0.0) return makeError("Daya semu tidak boleh negatif");
+    if (va < 0.0) return makeError("Apparent power must not be negative");
     if (type != CircuitType::DC && !validPowerFactor(pf))
-        return makeError("Power factor harus di antara 0 dan 1");
+        return makeError("Power factor must be between 0 and 1");
     const double value = (type == CircuitType::DC) ? va : va * pf;
     return makeResult(value, "W", "P(W) = S(VA) x PF");
 }
 
 inline CalcResult kwToKva(double kw, double pf) {
-    if (kw < 0.0) return makeError("Daya tidak boleh negatif");
-    if (!validPowerFactor(pf)) return makeError("Power factor harus di antara 0 dan 1");
+    if (kw < 0.0) return makeError("Power must not be negative");
+    if (!validPowerFactor(pf)) return makeError("Power factor must be between 0 and 1");
     return makeResult(kw / pf, "kVA", "S(kVA) = P(kW) / PF");
 }
 
 inline CalcResult kvaToKw(double kva, double pf) {
-    if (kva < 0.0) return makeError("Daya semu tidak boleh negatif");
-    if (!validPowerFactor(pf)) return makeError("Power factor harus di antara 0 dan 1");
+    if (kva < 0.0) return makeError("Apparent power must not be negative");
+    if (!validPowerFactor(pf)) return makeError("Power factor must be between 0 and 1");
     return makeResult(kva * pf, "kW", "P(kW) = S(kVA) x PF");
 }
 
 inline CalcResult kvaToAmps(double kva, double volts, CircuitType type) {
-    if (kva < 0.0 || volts < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (kva < 0.0 || volts < 0.0) return makeError("Values must not be negative");
     const double denominator = volts * phaseFactor(type);
-    if (denominator == 0.0) return makeError("Tegangan tidak boleh 0");
+    if (denominator == 0.0) return makeError("Voltage must not be 0");
     const char* formula = (type == CircuitType::AC_3PHASE)
         ? "I(A) = S(kVA) x 1000 / (sqrt(3) x V(V))"
         : "I(A) = S(kVA) x 1000 / V(V)";
@@ -329,99 +329,99 @@ inline CalcResult kvaToAmps(double kva, double volts, CircuitType type) {
 }
 
 inline CalcResult wattsToKwh(double watts, double hours) {
-    if (watts < 0.0 || hours < 0.0) return makeError("Daya dan waktu tidak boleh negatif");
+    if (watts < 0.0 || hours < 0.0) return makeError("Power and time must not be negative");
     return makeResult((watts * hours) / 1000.0, "kWh",
                       "E(kWh) = P(W) x t(h) / 1000");
 }
 
 inline CalcResult kwhToWatts(double kwh, double hours) {
-    if (kwh < 0.0) return makeError("Energi tidak boleh negatif");
-    if (hours <= 0.0) return makeError("Waktu harus lebih besar dari 0");
+    if (kwh < 0.0) return makeError("Energy must not be negative");
+    if (hours <= 0.0) return makeError("Time must be greater than 0");
     return makeResult((kwh * 1000.0) / hours, "W",
                       "P(W) = E(kWh) x 1000 / t(h)");
 }
 
 inline CalcResult hpToWatts(double hp) {
-    if (hp < 0.0) return makeError("Horsepower tidak boleh negatif");
+    if (hp < 0.0) return makeError("Horsepower must not be negative");
     return makeResult(hp * 746.0, "W", "P(W) = HP x 746");
 }
 
 inline CalcResult wattsToHp(double watts) {
-    if (watts < 0.0) return makeError("Daya tidak boleh negatif");
+    if (watts < 0.0) return makeError("Power must not be negative");
     return makeResult(watts / 746.0, "HP", "HP = P(W) / 746");
 }
 
 // --- Hukum Ohm ------------------------------------------------------------
 
 inline CalcResult voltsToAmps(double volts, double ohms) {
-    if (volts < 0.0 || ohms < 0.0) return makeError("Nilai tidak boleh negatif");
-    if (ohms == 0.0) return makeError("Resistansi tidak boleh 0");
+    if (volts < 0.0 || ohms < 0.0) return makeError("Values must not be negative");
+    if (ohms == 0.0) return makeError("Resistance must not be 0");
     return makeResult(volts / ohms, "A", "I(A) = V(V) / R(Ohm)");
 }
 
 inline CalcResult ampsToVolts(double amps, double ohms) {
-    if (amps < 0.0 || ohms < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (amps < 0.0 || ohms < 0.0) return makeError("Values must not be negative");
     return makeResult(amps * ohms, "V", "V(V) = I(A) x R(Ohm)");
 }
 
 inline CalcResult voltsToWattsResistive(double volts, double ohms) {
-    if (volts < 0.0 || ohms < 0.0) return makeError("Nilai tidak boleh negatif");
-    if (ohms == 0.0) return makeError("Resistansi tidak boleh 0");
+    if (volts < 0.0 || ohms < 0.0) return makeError("Values must not be negative");
+    if (ohms == 0.0) return makeError("Resistance must not be 0");
     return makeResult((volts * volts) / ohms, "W", "P(W) = V(V)^2 / R(Ohm)");
 }
 
 inline CalcResult ampsToWattsResistive(double amps, double ohms) {
-    if (amps < 0.0 || ohms < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (amps < 0.0 || ohms < 0.0) return makeError("Values must not be negative");
     return makeResult(amps * amps * ohms, "W", "P(W) = I(A)^2 x R(Ohm)");
 }
 
 // --- Baterai & energi -----------------------------------------------------
 
 inline CalcResult mahToWh(double mah, double volts) {
-    if (mah < 0.0 || volts < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (mah < 0.0 || volts < 0.0) return makeError("Values must not be negative");
     return makeResult((mah * volts) / 1000.0, "Wh",
                       "E(Wh) = Q(mAh) x V(V) / 1000");
 }
 
 inline CalcResult whToMah(double wh, double volts) {
-    if (wh < 0.0 || volts < 0.0) return makeError("Nilai tidak boleh negatif");
-    if (volts == 0.0) return makeError("Tegangan tidak boleh 0");
+    if (wh < 0.0 || volts < 0.0) return makeError("Values must not be negative");
+    if (volts == 0.0) return makeError("Voltage must not be 0");
     return makeResult((wh * 1000.0) / volts, "mAh",
                       "Q(mAh) = E(Wh) x 1000 / V(V)");
 }
 
 inline CalcResult ahToWh(double ah, double volts) {
-    if (ah < 0.0 || volts < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (ah < 0.0 || volts < 0.0) return makeError("Values must not be negative");
     return makeResult(ah * volts, "Wh", "E(Wh) = Q(Ah) x V(V)");
 }
 
 inline CalcResult whToAh(double wh, double volts) {
-    if (wh < 0.0 || volts < 0.0) return makeError("Nilai tidak boleh negatif");
-    if (volts == 0.0) return makeError("Tegangan tidak boleh 0");
+    if (wh < 0.0 || volts < 0.0) return makeError("Values must not be negative");
+    if (volts == 0.0) return makeError("Voltage must not be 0");
     return makeResult(wh / volts, "Ah", "Q(Ah) = E(Wh) / V(V)");
 }
 
 inline CalcResult ahToCoulombs(double ah) {
-    if (ah < 0.0) return makeError("Kapasitas tidak boleh negatif");
+    if (ah < 0.0) return makeError("Capacity must not be negative");
     return makeResult(ah * 3600.0, "C", "Q(C) = Q(Ah) x 3600");
 }
 
 inline CalcResult coulombsToAh(double coulombs) {
-    if (coulombs < 0.0) return makeError("Muatan tidak boleh negatif");
+    if (coulombs < 0.0) return makeError("Charge must not be negative");
     return makeResult(coulombs / 3600.0, "Ah", "Q(Ah) = Q(C) / 3600");
 }
 
 inline CalcResult voltsToJoules(double volts, double coulombs) {
-    if (volts < 0.0 || coulombs < 0.0) return makeError("Nilai tidak boleh negatif");
+    if (volts < 0.0 || coulombs < 0.0) return makeError("Values must not be negative");
     return makeResult(volts * coulombs, "J", "E(J) = V(V) x Q(C)");
 }
 
 // Runtime = kapasitas / beban x efisiensi (persen).
 inline CalcResult batteryRuntime(double mah, double loadMa, double efficiencyPercent) {
-    if (mah < 0.0 || loadMa < 0.0) return makeError("Nilai tidak boleh negatif");
-    if (loadMa == 0.0) return makeError("Arus beban tidak boleh 0");
+    if (mah < 0.0 || loadMa < 0.0) return makeError("Values must not be negative");
+    if (loadMa == 0.0) return makeError("Load current must not be 0");
     if (efficiencyPercent <= 0.0 || efficiencyPercent > 100.0)
-        return makeError("Efisiensi harus di antara 0 dan 100%");
+        return makeError("Efficiency must be between 0 and 100%");
     const double hours = (mah / loadMa) * (efficiencyPercent / 100.0);
     return makeResult(hours, "h",
                       "t(h) = Q(mAh) / I(mA) x efisiensi(%) / 100");
@@ -441,17 +441,17 @@ inline CalcResult batteryCRate(double currentMa, double capacityMah) {
 // --- Embedded / praktis ---------------------------------------------------
 
 inline CalcResult voltageDivider(double vin, double r1, double r2) {
-    if (vin < 0.0 || r1 < 0.0 || r2 < 0.0) return makeError("Nilai tidak boleh negatif");
-    if (r1 + r2 == 0.0) return makeError("R1 + R2 tidak boleh 0");
+    if (vin < 0.0 || r1 < 0.0 || r2 < 0.0) return makeError("Values must not be negative");
+    if (r1 + r2 == 0.0) return makeError("R1 + R2 must not be 0");
     return makeResult(vin * (r2 / (r1 + r2)), "V",
                       "Vout = Vin x R2 / (R1 + R2)");
 }
 
 inline CalcResult ledResistor(double vsource, double vled, double iledMa) {
     if (vsource < 0.0 || vled < 0.0 || iledMa < 0.0)
-        return makeError("Nilai tidak boleh negatif");
-    if (iledMa == 0.0) return makeError("Arus LED tidak boleh 0");
-    if (vsource < vled) return makeError("Vsource harus >= Vled");
+        return makeError("Values must not be negative");
+    if (iledMa == 0.0) return makeError("LED current must not be 0");
+    if (vsource < vled) return makeError("Vsource must be >= Vled");
     return makeResult((vsource - vled) / (iledMa / 1000.0), "Ohm",
                       "R(Ohm) = (Vsource - Vled) / I(A)");
 }
@@ -462,7 +462,7 @@ inline CalcResult dbmToMw(double dbm) {
 }
 
 inline CalcResult mwToDbm(double mw) {
-    if (mw <= 0.0) return makeError("Daya harus lebih besar dari 0");
+    if (mw <= 0.0) return makeError("Power must be greater than 0");
     return makeResult(10.0 * std::log10(mw), "dBm",
                       "dBm = 10 x log10(P(mW))");
 }
@@ -480,9 +480,9 @@ inline bool validAdcBits(double bits, int& n) {
 }
 
 inline CalcResult adcResolution(double vRef, double bits) {
-    if (vRef <= 0.0) return makeError("V_ref harus lebih besar dari 0");
+    if (vRef <= 0.0) return makeError("V_ref must be greater than 0");
     int n = 0;
-    if (!validAdcBits(bits, n)) return makeError("Jumlah bit harus bulat 1-32");
+    if (!validAdcBits(bits, n)) return makeError("Bit count must be integer 1-32");
     const double levels = std::pow(2.0, n) - 1.0;
     CalcResult res = makeResult(vRef / levels, "V/LSB",
                                 "V_LSB = V_ref / (2^N - 1)");
@@ -492,12 +492,12 @@ inline CalcResult adcResolution(double vRef, double bits) {
 }
 
 inline CalcResult adcCodeToVolt(double code, double vRef, double bits) {
-    if (vRef <= 0.0) return makeError("V_ref harus lebih besar dari 0");
+    if (vRef <= 0.0) return makeError("V_ref must be greater than 0");
     int n = 0;
-    if (!validAdcBits(bits, n)) return makeError("Jumlah bit harus bulat 1-32");
+    if (!validAdcBits(bits, n)) return makeError("Bit count must be integer 1-32");
     const double levels = std::pow(2.0, n) - 1.0;
     if (code < 0.0 || code > levels)
-        return makeError("Kode ADC di luar rentang 0..(2^N - 1)");
+        return makeError("ADC code out of range 0..(2^N-1)");
     CalcResult res = makeResult(code * vRef / levels, "V",
                                 "V = kode x V_ref / (2^N - 1)");
     res.note = "Persentase full-scale = " +
@@ -507,9 +507,9 @@ inline CalcResult adcCodeToVolt(double code, double vRef, double bits) {
 
 inline CalcResult adcDividerR1(double vInMax, double vAdcMax, double r2) {
     if (vAdcMax <= 0.0 || r2 <= 0.0)
-        return makeError("V_adc_max dan R2 harus lebih besar dari 0");
+        return makeError("V_adc_max and R2 must be greater than 0");
     if (vInMax <= vAdcMax)
-        return makeError("V_in_max harus lebih besar dari V_adc_max");
+        return makeError("V_in_max must be greater than V_adc_max");
     CalcResult res = makeResult(r2 * (vInMax / vAdcMax - 1.0), "Ohm",
                                 "R1 = R2 x (V_in_max / V_adc_max - 1)");
     res.note = "Arus pembagi ~= " +
@@ -520,20 +520,20 @@ inline CalcResult adcDividerR1(double vInMax, double vAdcMax, double r2) {
 // V_drop dalam mV (mis. 50 mV), I_max dalam A.
 inline CalcResult shuntResistor(double vDropMv, double iMax) {
     if (vDropMv <= 0.0 || iMax <= 0.0)
-        return makeError("V_drop dan I_max harus lebih besar dari 0");
+        return makeError("V_drop and I_max must be greater than 0");
     const double vDrop = vDropMv / 1000.0;
     CalcResult res = makeResult(vDrop / iMax, "Ohm",
                                 "R_shunt = V_drop / I_max");
     const double power = vDrop * iMax;
     res.note = "Disipasi = " + fmtNumber(power, 6) +
-               " W; pilih resistor minimal ~" +
+               " W; choose resistor rated at least ~" +
                fmtNumber(power * 2.0, 6) + " W";
     return res;
 }
 
 // Loop arus industri 4-20 mA -> rentang tegangan pada R_load.
 inline CalcResult currentLoop420(double rLoad) {
-    if (rLoad <= 0.0) return makeError("R_load harus lebih besar dari 0");
+    if (rLoad <= 0.0) return makeError("R_load must be greater than 0");
     CalcResult res = makeResult(0.020 * rLoad, "V",
                                 "V = I_loop x R_load (0.004 - 0.020 A)");
     res.note = "Rentang 4-20 mA = " + fmtNumber(0.004 * rLoad, 6) + " V .. " +
@@ -544,7 +544,7 @@ inline CalcResult currentLoop420(double rLoad) {
 // Pull-up I2C maksimum: Rp_max = tr / (0.8473 x C_bus), tr dalam ns, C dalam pF.
 inline CalcResult i2cPullupMax(double trNs, double cBusPf) {
     if (trNs <= 0.0 || cBusPf <= 0.0)
-        return makeError("Rise time dan C_bus harus lebih besar dari 0");
+        return makeError("Rise time and C_bus must be greater than 0");
     const double rKohm = (trNs / cBusPf) / 0.8473;
     CalcResult res = makeResult(rKohm * 1000.0, "Ohm",
                                 "Rp_max = tr / (0.8473 x C_bus)");
@@ -558,12 +558,12 @@ inline CalcResult i2cPullupMax(double trNs, double cBusPf) {
 inline CalcResult adcOversampling(double baseBits, double extraBits) {
     int base = 0, extra = 0;
     if (!isWholeNumber(baseBits) || !isWholeNumber(extraBits))
-        return makeError("Jumlah bit harus bilangan bulat");
+        return makeError("Bit count must be integer");
     base = static_cast<int>(std::lround(baseBits));
     extra = static_cast<int>(std::lround(extraBits));
-    if (base < 1 || base > 32) return makeError("Base bit harus 1-32");
+    if (base < 1 || base > 32) return makeError("Base bits must be 1-32");
     if (extra < 0 || extra > 8)
-        return makeError("Extra bit harus 0-8 (hardware standar)");
+        return makeError("Extra bits must be 0-8 (standard hardware)");
     const double osr = std::pow(4.0, extra);
     const double snrGain = 6.02 * extra;
     CalcResult res = makeResult(osr, "samples",
@@ -578,7 +578,7 @@ inline CalcResult adcOversampling(double baseBits, double extraBits) {
 inline CalcResult sensorCalibration(double raw1, double act1, double raw2,
                                     double act2) {
     if (std::abs(raw2 - raw1) < 1e-9)
-        return makeError("Raw 1 dan Raw 2 tidak boleh sama");
+        return makeError("Raw 1 and Raw 2 must not be equal");
     const double m = (act2 - act1) / (raw2 - raw1);
     const double b = act1 - m * raw1;
     CalcResult res = makeResult(m, "unit/ADC", "Y = m x X + b");
@@ -595,7 +595,7 @@ inline CalcResult sensorCalibration(double raw1, double act1, double raw2,
 inline CalcResult ipcTraceWidth(double current, double tempRise,
                                 double copperOz, bool internalLayer) {
     if (current <= 0.0 || tempRise <= 0.0 || copperOz <= 0.0)
-        return makeError("Arus, kenaikan suhu, dan tebal Cu harus > 0");
+        return makeError("Current, temp rise, and Cu thickness must be > 0");
     const double k = internalLayer ? 0.024 : 0.048;
     const double b = 0.44;
     const double c = 0.725;
@@ -616,7 +616,7 @@ inline CalcResult ipcTraceWidth(double current, double tempRise,
 inline CalcResult viaCurrent(double diameterMm, double platingUm,
                              double tempRise) {
     if (diameterMm <= 0.0 || platingUm <= 0.0 || tempRise <= 0.0)
-        return makeError("Diameter, plating, dan dT harus > 0");
+        return makeError("Diameter, plating, and dT must be > 0");
     const double areaMm2 = std::numbers::pi * diameterMm * (platingUm / 1000.0);
     const double areaMils2 = areaMm2 / 0.00064516;
     const double iMax = 0.048 * std::pow(tempRise, 0.44) *
@@ -631,10 +631,10 @@ inline CalcResult viaCurrent(double diameterMm, double platingUm,
 // Microstrip impedance (IPC-2141): Z0 = 87/sqrt(Er+1.41) x ln(5.98H/(0.8W+T)).
 inline CalcResult microstripZ0(double hMm, double wMm, double tMm, double er) {
     if (hMm <= 0.0 || wMm <= 0.0 || tMm < 0.0)
-        return makeError("H dan W harus > 0, T tidak boleh negatif");
-    if (er <= 1.0) return makeError("Konstanta dielektrik (Er) harus > 1");
+        return makeError("H and W must be > 0, T must not be negative");
+    if (er <= 1.0) return makeError("Dielectric constant (Er) must be > 1");
     const double ratio = 5.98 * hMm / (0.8 * wMm + tMm);
-    if (ratio <= 0.0) return makeError("Geometri trace tidak valid");
+    if (ratio <= 0.0) return makeError("Invalid trace geometry");
     const double z0 = (87.0 / std::sqrt(er + 1.41)) * std::log(ratio);
     CalcResult res = makeResult(z0, "Ohm",
                                 "Z0 = 87/sqrt(Er+1.41) x ln(5.98H / (0.8W + T))");
@@ -642,7 +642,7 @@ inline CalcResult microstripZ0(double hMm, double wMm, double tMm, double er) {
     res.note = "W/H = " + fmtNumber(wh, 4) +
                (wh >= 0.1 && wh <= 2.0
                     ? " (dalam rentang akurasi 0.1-2.0)"
-                    : " (di luar rentang akurasi 0.1-2.0, hasil perkiraan)");
+                    : " (outside accuracy range 0.1-2.0, result is approximate)");
     return res;
 }
 
@@ -650,8 +650,8 @@ inline CalcResult microstripZ0(double hMm, double wMm, double tMm, double er) {
 inline CalcResult traceResistance(double lengthMm, double widthMm,
                                   double copperOz, double currentA) {
     if (lengthMm <= 0.0 || widthMm <= 0.0 || copperOz <= 0.0)
-        return makeError("Panjang, lebar, dan tebal Cu harus > 0");
-    if (currentA < 0.0) return makeError("Arus tidak boleh negatif");
+        return makeError("Length, width, and Cu thickness must be > 0");
+    if (currentA < 0.0) return makeError("Current must not be negative");
     constexpr double rho = 1.72e-8;   // Ohm.m (tembaga)
     const double thicknessM = copperOz * 35e-6;
     const double resistance = rho * (lengthMm / 1000.0) /
@@ -668,28 +668,28 @@ inline CalcResult traceResistance(double lengthMm, double widthMm,
 // Annular ring = (pad - drill)/2 - toleransi fabrikasi.
 inline CalcResult annularRing(double padDia, double drillDia, double fabTol) {
     if (padDia <= 0.0 || drillDia <= 0.0)
-        return makeError("Diameter pad dan drill harus > 0");
+        return makeError("Pad and drill diameters must be > 0");
     if (padDia <= drillDia)
-        return makeError("Diameter pad harus lebih besar dari drill");
-    if (fabTol < 0.0) return makeError("Toleransi fabrikasi tidak boleh negatif");
+        return makeError("Pad diameter must be larger than drill");
+    if (fabTol < 0.0) return makeError("Fabrication tolerance must not be negative");
     const double nominal = (padDia - drillDia) / 2.0;
     const double actual = nominal - fabTol;
     CalcResult res = makeResult(actual, "mm",
                                 "Ring = (Pad - Drill) / 2 - Toleransi_Fab");
     res.note = actual < 0.05
-        ? "PERINGATAN: ring efektif < 0.05 mm, risiko break-out tinggi!"
+        ? "WARNING: ring efektif < 0.05 mm, risiko break-out tinggi!"
         : "Nominal ring = " + fmtNumber(nominal, 6) +
-              " mm; aman untuk fabrikasi standar";
+              " mm; safe for standard fabrication";
     return res;
 }
 
 // --- Thermal --------------------------------------------------------------
 
-// Tj = Ta + P x Rth_JA; tjMax (opsional) untuk cek margin.
+// Tj = Ta + P x Rth_JA; tjMax (opsional) untuk check margin.
 inline CalcResult junctionTemperature(double tAmbient, double power,
                                       double rthJa, double tjMax) {
-    if (power < 0.0) return makeError("Disipasi daya tidak boleh negatif");
-    if (rthJa <= 0.0) return makeError("Rth_JA harus lebih besar dari 0");
+    if (power < 0.0) return makeError("Power dissipation must not be negative");
+    if (rthJa <= 0.0) return makeError("Rth_JA must be greater than 0");
     const double tj = tAmbient + power * rthJa;
     CalcResult res = makeResult(tj, "degC", "Tj = Ta + (P x Rth_JA)");
     res.showEngineering = false;
@@ -697,8 +697,8 @@ inline CalcResult junctionTemperature(double tAmbient, double power,
         const double margin = tjMax - tj;
         res.note = margin >= 0.0
             ? "Margin ke Tj_max (" + fmtNumber(tjMax, 6) + " degC) = " +
-                  fmtNumber(margin, 4) + " degC (aman)"
-            : "MELEBIHI Tj_max (" + fmtNumber(tjMax, 6) + " degC) sebesar " +
+                  fmtNumber(margin, 4) + " degC (safe)"
+            : "EXCEEDS Tj_max (" + fmtNumber(tjMax, 6) + " degC) by " +
                   fmtNumber(-margin, 4) + " degC!";
     }
     return res;
@@ -708,9 +708,9 @@ inline CalcResult junctionTemperature(double tAmbient, double power,
 
 inline CalcResult buckDutyCycle(double vin, double vout, double vd) {
     if (vin <= 0.0 || vout <= 0.0)
-        return makeError("Vin dan Vout harus lebih besar dari 0");
-    if (vd < 0.0) return makeError("Tegangan diode (Vd) tidak boleh negatif");
-    if (vout >= vin) return makeError("Vout harus lebih kecil dari Vin (buck)");
+        return makeError("Vin and Vout must be greater than 0");
+    if (vd < 0.0) return makeError("Diode voltage (Vd) must not be negative");
+    if (vout >= vin) return makeError("Vout must be less than Vin (buck)");
     const double duty = (vout + vd) / (vin + vd);
     CalcResult res = makeResult(duty, "",
                                 "D = (Vout + Vd) / (Vin + Vd)");
@@ -722,11 +722,11 @@ inline CalcResult buckDutyCycle(double vin, double vout, double vd) {
 
 inline CalcResult boostDutyCycle(double vin, double vout, double vd) {
     if (vin <= 0.0 || vout <= 0.0)
-        return makeError("Vin dan Vout harus lebih besar dari 0");
-    if (vd < 0.0) return makeError("Tegangan diode (Vd) tidak boleh negatif");
-    if (vout <= vin) return makeError("Vout harus lebih besar dari Vin (boost)");
+        return makeError("Vin and Vout must be greater than 0");
+    if (vd < 0.0) return makeError("Diode voltage (Vd) must not be negative");
+    if (vout <= vin) return makeError("Vout must be greater than Vin (boost)");
     if (vd >= vin || vd >= vout)
-        return makeError("Vd harus lebih kecil dari Vin dan Vout");
+        return makeError("Vd must be less than Vin and Vout");
     const double duty = 1.0 - (vin - vd) / (vout - vd);
     CalcResult res = makeResult(duty, "",
                                 "D = 1 - (Vin - Vd) / (Vout - Vd)");
@@ -740,15 +740,15 @@ inline CalcResult boostDutyCycle(double vin, double vout, double vd) {
 // NTC Steinhart-Hart (3 koefisien): 1/T = A + B ln(R) + C (ln R)^3.
 inline CalcResult ntcSteinhartHart(double rMeas, double a, double b, double c) {
     if (rMeas <= 0.0)
-        return makeError("Resistansi NTC harus lebih besar dari 0");
+        return makeError("NTC resistance must be greater than 0");
     const double lnR = std::log(rMeas);
     const double invT = a + b * lnR + c * lnR * lnR * lnR;
     if (invT <= 0.0)
-        return makeError("Hasil suhu tidak valid (cek koefisien A/B/C)");
+        return makeError("Invalid temperature result (check coefficients A/B/C)");
     CalcResult res = makeResult(1.0 / invT - 273.15, "degC",
                                 "1/T = A + B x ln(R) + C x ln(R)^3");
     res.showEngineering = false;
-    res.note = "Lebih presisi daripada rumus Beta (2 koefisien); koefisien dari datasheet NTC";
+    res.note = "More precise than Beta formula (2 coefficients); coefficients from NTC datasheet";
     return res;
 }
 
@@ -756,7 +756,7 @@ inline CalcResult ntcSteinhartHart(double rMeas, double a, double b, double c) {
 inline CalcResult loadCellWeight(double vExc, double sensMvV, double capacityKg,
                                  double measuredMv) {
     if (vExc <= 0.0 || sensMvV <= 0.0 || capacityKg <= 0.0)
-        return makeError("Eksitasi, sensitivitas, dan kapasitas harus > 0");
+        return makeError("Excitation, sensitivity, and capacity must be > 0");
     const double ratedMv = vExc * sensMvV;   // tegangan full-scale dalam mV
     const double load = (measuredMv / ratedMv) * capacityKg;
     CalcResult res = makeResult(load, "kg",
@@ -770,16 +770,16 @@ inline CalcResult loadCellWeight(double vExc, double sensMvV, double capacityKg,
 // NTC beta equation. R0 = resistansi pada 25 degC, B = konstanta beta.
 inline CalcResult ntcBeta(double r0, double beta, double rMeas) {
     if (r0 <= 0.0 || beta <= 0.0 || rMeas <= 0.0)
-        return makeError("R0, Beta, dan R harus lebih besar dari 0");
+        return makeError("R0, Beta, and R must be greater than 0");
     constexpr double t0Kelvin = 298.15;
     const double invT = 1.0 / t0Kelvin +
                         (1.0 / beta) * std::log(rMeas / r0);
     if (invT <= 0.0)
-        return makeError("Kombinasi nilai menghasilkan suhu tidak valid");
+        return makeError("Value combination yields invalid temperature");
     CalcResult res = makeResult(1.0 / invT - 273.15, "degC",
                                 "T = 1 / (1/T0 + (1/B) x ln(R/R0)) - 273.15");
     res.showEngineering = false;
-    res.note = "T0 = 25 degC (298.15 K); gunakan R0 dan Beta dari datasheet NTC";
+    res.note = "T0 = 25 degC (298.15 K); use R0 and Beta from NTC datasheet";
     return res;
 }
 
@@ -787,16 +787,16 @@ inline CalcResult ntcBeta(double r0, double beta, double rMeas) {
 inline CalcResult currentLoopScaling(double iMeasMa, double rangeMin,
                                      double rangeMax) {
     if (rangeMax == rangeMin)
-        return makeError("Range min dan max tidak boleh sama");
+        return makeError("Range min and max must not be equal");
     if (iMeasMa < 0.0 || iMeasMa > 25.0)
-        return makeError("Arus loop harus di antara 0 dan 25 mA");
+        return makeError("Loop current must be between 0 and 25 mA");
     const double value =
         (iMeasMa - 4.0) / 16.0 * (rangeMax - rangeMin) + rangeMin;
     CalcResult res = makeResult(value, "",
                                 "Nilai = (I - 4) / 16 x (Max - Min) + Min");
     res.showEngineering = false;
     res.note = (iMeasMa < 4.0 || iMeasMa > 20.0)
-        ? "PERINGATAN: arus di luar rentang 4-20 mA (under/over-range)"
+        ? "WARNING: current outside 4-20 mA range (under/over-range)"
         : "Arus dalam rentang normal 4-20 mA";
     return res;
 }
@@ -804,18 +804,18 @@ inline CalcResult currentLoopScaling(double iMeasMa, double rangeMin,
 // PT100 Callendar-Van Dusen (T >= 0 degC): R = R0 x (1 + A T + B T^2).
 inline CalcResult pt100Temperature(double rMeas) {
     if (rMeas <= 0.0)
-        return makeError("Resistansi PT100 harus lebih besar dari 0");
+        return makeError("PT100 resistance must be greater than 0");
     constexpr double r0 = 100.0;
     constexpr double a = 3.9083e-3;
     constexpr double b = -5.775e-7;
     const double disc = a * a - 4.0 * b * (1.0 - rMeas / r0);
     if (disc < 0.0)
-        return makeError("Resistansi di luar rentang PT100 yang valid");
+        return makeError("Resistance out of valid PT100 range");
     const double t = (-a + std::sqrt(disc)) / (2.0 * b);
     CalcResult res = makeResult(t, "degC",
                                 "R = R0 x (1 + A x T + B x T^2), R0 = 100 Ohm");
     res.showEngineering = false;
-    res.note = "A = 3.9083e-3, B = -5.775e-7; akurat untuk T >= 0 degC";
+    res.note = "A = 3.9083e-3, B = -5.775e-7; accurate for T >= 0 degC";
     return res;
 }
 
@@ -823,9 +823,9 @@ inline CalcResult pt100Temperature(double rMeas) {
 inline CalcResult dividerWorstCase(double vin, double r1, double r2,
                                    double tolPercent) {
     if (vin < 0.0 || r1 <= 0.0 || r2 <= 0.0)
-        return makeError("Vin >= 0 dan R1, R2 harus > 0");
+        return makeError("Vin >= 0 and R1, R2 must be > 0");
     if (tolPercent < 0.0 || tolPercent >= 100.0)
-        return makeError("Toleransi harus di antara 0 dan 100 %");
+        return makeError("Tolerance must be between 0 and 100%");
     const double t = tolPercent / 100.0;
     const double r1Min = r1 * (1.0 - t), r1Max = r1 * (1.0 + t);
     const double r2Min = r2 * (1.0 - t), r2Max = r2 * (1.0 + t);
@@ -844,14 +844,14 @@ inline CalcResult dividerWorstCase(double vin, double r1, double r2,
 inline CalcResult feedbackDividerR1(double voutTarget, double vref,
                                     double rBottom) {
     if (voutTarget <= 0.0 || vref <= 0.0 || rBottom <= 0.0)
-        return makeError("Tegangan dan resistor harus lebih dari 0");
+        return makeError("Voltage and resistor must be > 0");
     if (voutTarget <= vref)
-        return makeError("Vout target harus lebih besar dari Vref");
+        return makeError("Vout target must be greater than Vref");
     const double rTop = rBottom * (voutTarget / vref - 1.0);
     CalcResult res = makeResult(rTop, "Ohm",
                                 "R1 = R2 x (Vout / Vref - 1)");
     res.note = "Rasio R1/R2 = " + fmtNumber(voutTarget / vref - 1.0, 6) +
-               "; gunakan resistor presisi (0.1%) untuk akurasi tinggi";
+               "; use precision resistor (0.1%) for high accuracy";
     return res;
 }
 
@@ -859,14 +859,14 @@ inline CalcResult feedbackDividerR1(double voutTarget, double vref,
 inline CalcResult buckInductor(double vin, double vout, double fswKhz,
                                double iRipple) {
     if (vin <= 0.0 || vout <= 0.0 || fswKhz <= 0.0 || iRipple <= 0.0)
-        return makeError("Semua input harus lebih besar dari 0");
-    if (vout >= vin) return makeError("Vout harus lebih kecil dari Vin (buck)");
+        return makeError("All inputs must be greater than 0");
+    if (vout >= vin) return makeError("Vout must be less than Vin (buck)");
     const double fsw = fswKhz * 1000.0;
     const double lMicro = ((vin - vout) * vout) / (vin * fsw * iRipple) * 1e6;
     CalcResult res = makeResult(lMicro, "uH",
                                 "L = (Vin - Vout) x Vout / (Vin x fsw x I_ripple)");
-    res.note = "Pilih induktor standar >= " + fmtNumber(lMicro, 8) +
-               " uH; rating saturasi Isat harus > I_out + I_ripple/2";
+    res.note = "Choose standard inductor >= " + fmtNumber(lMicro, 8) +
+               " uH; saturation rating Isat must exceed I_out + I_ripple/2";
     return res;
 }
 
@@ -874,14 +874,14 @@ inline CalcResult buckInductor(double vin, double vout, double fswKhz,
 inline CalcResult boostInductor(double vin, double vout, double fswKhz,
                                 double iRipple) {
     if (vin <= 0.0 || vout <= 0.0 || fswKhz <= 0.0 || iRipple <= 0.0)
-        return makeError("Semua input harus lebih besar dari 0");
-    if (vout <= vin) return makeError("Vout harus lebih besar dari Vin (boost)");
+        return makeError("All inputs must be greater than 0");
+    if (vout <= vin) return makeError("Vout must be greater than Vin (boost)");
     const double fsw = fswKhz * 1000.0;
     const double lMicro = (vin * (vout - vin)) / (vout * fsw * iRipple) * 1e6;
     CalcResult res = makeResult(lMicro, "uH",
                                 "L = Vin x (Vout - Vin) / (Vout x fsw x I_ripple)");
-    res.note = "Pilih induktor >= " + fmtNumber(lMicro, 8) +
-               " uH; rating arus DC harus > arus input (bukan arus output)";
+    res.note = "Choose inductor >= " + fmtNumber(lMicro, 8) +
+               " uH; DC current rating must exceed input current (not output current)";
     return res;
 }
 
@@ -889,17 +889,17 @@ inline CalcResult boostInductor(double vin, double vout, double fswKhz,
 inline CalcResult pwmTimerConfig(double clkMhz, double prescaler,
                                  double pwmFreqKhz, double dutyPercent) {
     if (clkMhz <= 0.0 || pwmFreqKhz <= 0.0)
-        return makeError("F_clk dan F_pwm harus lebih besar dari 0");
+        return makeError("F_clk and F_pwm must be greater than 0");
     if (!isWholeNumber(prescaler))
-        return makeError("Prescaler harus bilangan bulat");
+        return makeError("Prescaler must be integer");
     const int psc = static_cast<int>(std::lround(prescaler));
     if (psc < 1) return makeError("Prescaler minimal 1");
     if (dutyPercent < 0.0 || dutyPercent > 100.0)
-        return makeError("Duty cycle harus di antara 0 dan 100 %");
+        return makeError("Duty cycle must be between 0 and 100%");
     const double arrExact =
         clkMhz * 1e6 / (static_cast<double>(psc) * pwmFreqKhz * 1000.0) - 1.0;
     if (arrExact < 0.0 || arrExact > 65535.0)
-        return makeError("ARR di luar batas 16-bit (0-65535); ubah prescaler/frekuensi");
+        return makeError("ARR out of 16-bit range (0-65535); change Prescaler/Frequency");
     const long arr = std::lround(arrExact);
     const long ccr = std::lround(static_cast<double>(arr + 1) *
                                  dutyPercent / 100.0);
@@ -916,13 +916,13 @@ inline CalcResult pwmTimerConfig(double clkMhz, double prescaler,
 inline CalcResult buckOutputCap(double iRipple, double fswKhz,
                                 double vRippleMv) {
     if (iRipple <= 0.0 || fswKhz <= 0.0 || vRippleMv <= 0.0)
-        return makeError("Input harus lebih besar dari 0");
+        return makeError("Input must be greater than 0");
     const double fsw = fswKhz * 1000.0;
     const double vRipple = vRippleMv / 1000.0;
     const double cMicro = iRipple / (8.0 * fsw * vRipple) * 1e6;
     CalcResult res = makeResult(cMicro, "uF",
                                 "C_out = dI_L / (8 x fsw x dV_out)");
-    res.note = "Gunakan kapasitor rating tegangan >= 1.5x tegangan output dan Low-ESR";
+    res.note = "Use capacitor rated >= 1.5x output voltage, Low-ESR";
     return res;
 }
 
@@ -931,8 +931,8 @@ inline CalcResult boostOutputCap(double vin, double vout, double iOut,
                                  double fswKhz, double vRippleMv) {
     if (vin <= 0.0 || vout <= 0.0 || iOut <= 0.0 || fswKhz <= 0.0 ||
         vRippleMv <= 0.0)
-        return makeError("Input harus lebih besar dari 0");
-    if (vout <= vin) return makeError("Vout harus lebih besar dari Vin (boost)");
+        return makeError("Input must be greater than 0");
+    if (vout <= vin) return makeError("Vout must be greater than Vin (boost)");
     const double fsw = fswKhz * 1000.0;
     const double vRipple = vRippleMv / 1000.0;
     const double duty = 1.0 - vin / vout;
@@ -940,7 +940,7 @@ inline CalcResult boostOutputCap(double vin, double vout, double iOut,
     CalcResult res = makeResult(cMicro, "uF",
                                 "C_out = (I_out x D) / (fsw x dV_out); D = 1 - Vin/Vout");
     res.note = "Duty ideal = " + fmtNumber(duty * 100.0, 6) +
-               "%; kapasitor boost menanggung ripple RMS tinggi, gunakan Low-ESR";
+               "%; boost capacitor handles high RMS ripple, use Low-ESR";
     return res;
 }
 
@@ -948,11 +948,11 @@ inline CalcResult boostOutputCap(double vin, double vout, double iOut,
 inline CalcResult converterEfficiency(double vin, double iin, double vout,
                                       double iout) {
     if (vin <= 0.0 || iin <= 0.0 || vout <= 0.0 || iout <= 0.0)
-        return makeError("Input harus lebih besar dari 0");
+        return makeError("Input must be greater than 0");
     const double pIn = vin * iin;
     const double pOut = vout * iout;
     if (pOut > pIn)
-        return makeError("Pout > Pin (periksa kembali hasil pengukuran)");
+        return makeError("Pout > Pin (check your measurements)");
     const double eff = pOut / pIn * 100.0;
     CalcResult res = makeResult(eff, "%",
                                 "eta = (Vout x Iout) / (Vin x Iin) x 100");
@@ -965,17 +965,17 @@ inline CalcResult converterEfficiency(double vin, double iin, double vout,
 // Decode timer input capture: frekuensi & duty dari ARR/CCR.
 inline CalcResult timerInputCapture(double clkMhz, double prescaler,
                                     double arr, double ccr) {
-    if (clkMhz <= 0.0) return makeError("F_clk harus lebih besar dari 0");
+    if (clkMhz <= 0.0) return makeError("F_clk must be greater than 0");
     if (!isWholeNumber(prescaler) || !isWholeNumber(arr) ||
         !isWholeNumber(ccr))
-        return makeError("Prescaler, ARR, dan CCR harus bilangan bulat");
+        return makeError("Prescaler, ARR, and CCR must be integers");
     const long psc = std::lround(prescaler);
     const long arrReg = std::lround(arr);
     const long ccrReg = std::lround(ccr);
     if (psc < 1) return makeError("Prescaler minimal 1");
-    if (arrReg < 1) return makeError("ARR harus lebih besar dari 0");
+    if (arrReg < 1) return makeError("ARR must be greater than 0");
     if (ccrReg < 0 || ccrReg > arrReg)
-        return makeError("CCR harus di antara 0 dan ARR");
+        return makeError("CCR must be between 0 and ARR");
     const double freqKhz = clkMhz * 1000.0 /
                            (static_cast<double>(psc) *
                             static_cast<double>(arrReg + 1));
@@ -984,17 +984,17 @@ inline CalcResult timerInputCapture(double clkMhz, double prescaler,
     CalcResult res = makeResult(freqKhz, "kHz",
                                 "F = F_clk / (Prescaler x (ARR + 1))");
     res.note = "Duty Cycle = " + fmtNumber(duty, 6) +
-               "%; pastikan filter RC pada pin input capture memadai";
+               "%; ensure RC filter on input capture pin is adequate";
     return res;
 }
 
 // --- Filter & kontrol -----------------------------------------------------
 
-// PID anti-windup: batas integral agar P_term + I_term tidak melebihi output.
+// PID anti-windup: batas integral agar P_term + I_term tidak memorei output.
 inline CalcResult pidAntiWindup(double kp, double ki, double maxOutput,
                                 double minOutput) {
     if (kp <= 0.0 || ki <= 0.0 || maxOutput <= minOutput)
-        return makeError("Kp, Ki > 0 dan Max > Min");
+        return makeError("Kp, Ki > 0 and Max > Min");
     const double iMax = maxOutput / ki;
     const double iMin = minOutput / ki;
     CalcResult res = makeResult(iMax, "Integral Limit",
@@ -1012,12 +1012,12 @@ inline CalcResult traceLC(double traceWidthMm, double dielectricHeightMm,
                           double traceThickMm, double er) {
     if (traceWidthMm <= 0.0 || dielectricHeightMm <= 0.0 ||
         traceThickMm <= 0.0 || er <= 1.0)
-        return makeError("Input tidak valid (Er harus > 1)");
+        return makeError("Invalid input (Er must be > 1)");
     const double wMils = traceWidthMm * 39.3701;
     const double hMils = dielectricHeightMm * 39.3701;
     const double tMils = traceThickMm * 39.3701;
     const double ratio = 5.98 * hMils / (0.8 * wMils + tMils);
-    if (ratio <= 1.0) return makeError("Geometri trace tidak valid (ratio <= 1)");
+    if (ratio <= 1.0) return makeError("Invalid trace geometry (ratio <= 1)");
     const double cPF_inch =
         (0.67 * (er + 1.41)) / std::log(ratio);
     const double z0 = (87.0 / std::sqrt(er + 1.41)) * std::log(ratio);
@@ -1036,14 +1036,14 @@ inline CalcResult traceLC(double traceWidthMm, double dielectricHeightMm,
 // Kapasitor output buck: I_rms dan rugi daya ESR.
 inline CalcResult buckCapRmsLoss(double iRipple, double esrMilliOhm) {
     if (iRipple <= 0.0 || esrMilliOhm < 0.0)
-        return makeError("Arus > 0, ESR >= 0");
+        return makeError("Current > 0, ESR >= 0");
     const double iRms = iRipple / std::sqrt(12.0);
     const double esrOhm = esrMilliOhm / 1000.0;
     const double pLoss = iRms * iRms * esrOhm;
     CalcResult res = makeResult(pLoss, "W",
                                 "I_rms = dI_L / sqrt(12),  P_ESR = I_rms^2 x ESR");
     res.note = "I_rms = " + fmtNumber(iRms, 6) + " A.\n" +
-               "Pilih kapasitor rating ripple current > " +
+               "Select kapasitor rating ripple current > " +
                fmtNumber(iRms, 6) + " A.";
     return res;
 }
@@ -1052,8 +1052,8 @@ inline CalcResult buckCapRmsLoss(double iRipple, double esrMilliOhm) {
 inline CalcResult boostCapRmsLoss(double vin, double vout, double iout,
                                   double esrMilliOhm) {
     if (vin <= 0.0 || vout <= 0.0 || iout <= 0.0 || esrMilliOhm < 0.0)
-        return makeError("Input tidak valid");
-    if (vout <= vin) return makeError("Vout harus lebih besar dari Vin (boost)");
+        return makeError("Invalid input");
+    if (vout <= vin) return makeError("Vout must be greater than Vin (boost)");
     const double duty = 1.0 - vin / vout;
     const double iRms = iout * std::sqrt(duty / (1.0 - duty));
     const double esrOhm = esrMilliOhm / 1000.0;
@@ -1070,7 +1070,7 @@ inline CalcResult boostCapRmsLoss(double vin, double vout, double iout,
 inline CalcResult diffPairImpedance(double z0, double spacingMm,
                                     double dielectricHeightMm) {
     if (z0 <= 0.0 || spacingMm <= 0.0 || dielectricHeightMm <= 0.0)
-        return makeError("Input harus lebih besar dari 0");
+        return makeError("Input must be greater than 0");
     const double sMils = spacingMm * 39.3701;
     const double hMils = dielectricHeightMm * 39.3701;
     const double couplingFactor = 0.48 * std::exp(-0.96 * (sMils / hMils));
@@ -1085,9 +1085,9 @@ inline CalcResult diffPairImpedance(double z0, double spacingMm,
 
 // --- Komponen standar (E24/E96) ------------------------------------------
 
-// Mencari nilai resistor standar E24 (tol 5%) atau E96 (tol 1%) terdekat.
+// Find nearest standard resistor E24 (tol 5%) atau E96 (tol 1%) value.
 inline CalcResult findNearestStandardResistor(double targetOhm, int series) {
-    if (targetOhm <= 0.0) return makeError("Target harus > 0");
+    if (targetOhm <= 0.0) return makeError("Target must be > 0");
     if (series != 24 && series != 96) series = 24;
 
     static const double e24[] = {
@@ -1121,10 +1121,10 @@ inline CalcResult findNearestStandardResistor(double targetOhm, int series) {
         }
     }
 
-    std::string formulaStr = "Nilai standar E" + std::to_string(series) + " terdekat";
+    std::string formulaStr = "Nearest standard E" + std::to_string(series) + " value";
     CalcResult res = makeResult(bestVal, "Ohm", formulaStr.c_str());
     double errPct = (bestVal - targetOhm) / targetOhm * 100.0;
-    res.note = "Target: " + fmtNumber(targetOhm) + " Ohm. Terdekat: " +
+    res.note = "Target: " + fmtNumber(targetOhm) + " Ohm. Nearest: " +
                fmtNumber(bestVal) + " Ohm. Error: " + fmtNumber(errPct, 4) + " %";
     return res;
 }
@@ -1135,30 +1135,30 @@ inline CalcResult findNearestStandardResistor(double targetOhm, int series) {
 // RC low-pass: fc = 1 / (2 pi R C); C dalam pF.
 inline CalcResult rcLowPassFilter(double resistance, double capacitancePf) {
     if (resistance <= 0.0 || capacitancePf <= 0.0)
-        return makeError("Resistansi dan kapasitansi harus > 0");
+        return makeError("Resistance and capacitance must be > 0");
     const double capFarad = capacitancePf * 1e-12;
     const double fcHz = 1.0 / (2.0 * std::numbers::pi * resistance * capFarad);
     CalcResult res = makeResult(fcHz, "Hz", "fc = 1 / (2 pi x R x C)");
-    res.note = "Tempatkan di depan pin ADC untuk anti-aliasing; "
-               "pastikan fc < fsampling / 2";
+    res.note = "Place before ADC pin for anti-aliasing; "
+               "ensure fc < fsampling / 2";
     return res;
 }
 
 inline CalcResult emaAlpha(double rcTimeMs, double samplingTimeMs) {
     if (rcTimeMs <= 0.0 || samplingTimeMs <= 0.0)
-        return makeError("RC time dan sampling time harus > 0");
+        return makeError("RC time and sampling time must be > 0");
     const double alpha = samplingTimeMs / (rcTimeMs + samplingTimeMs);
     CalcResult res = makeResult(alpha, "alpha", "alpha = dt / (RC + dt)");
     res.showEngineering = false;
-    res.note = "Firmware: filtered = (alpha x new) + ((1 - alpha) x old); "
-               "alpha kecil = filter lebih kuat (lebih lambat)";
+    res.note = "Firmware: filtered = (alpha * new) + ((1 - alpha) * old); "
+               "small alpha = stronger filter (slower)";
     return res;
 }
 
 // Ziegler-Nichols (closed-loop) untuk PID: Kp = 0.6 Ku, Ti = 0.5 Tu, Td = 0.125 Tu.
 inline CalcResult pidZieglerNichols(double ku, double tu) {
     if (ku <= 0.0 || tu <= 0.0)
-        return makeError("Ku dan Tu harus lebih besar dari 0");
+        return makeError("Ku and Tu must be greater than 0");
     const double kp = 0.6 * ku;
     const double ti = 0.5 * tu;
     const double td = 0.125 * tu;
@@ -1166,7 +1166,7 @@ inline CalcResult pidZieglerNichols(double ku, double tu) {
                                 "Kp = 0.6 x Ku, Ti = 0.5 x Tu, Td = 0.125 x Tu");
     res.showEngineering = false;
     res.note = "Ti = " + fmtNumber(ti, 8) + ", Td = " + fmtNumber(td, 8) +
-               "; jadikan titik awal lalu fine-tune manual";
+               "; use as starting point then fine-tune manually";
     return res;
 }
 
@@ -1174,7 +1174,7 @@ inline CalcResult pidZieglerNichols(double ku, double tu) {
 inline CalcResult pidDiscrete(double kp, double ti, double td,
                               double samplingTimeMs) {
     if (kp <= 0.0 || ti <= 0.0 || td < 0.0 || samplingTimeMs <= 0.0)
-        return makeError("Input PID tidak valid (Kp, Ti, Ts > 0; Td >= 0)");
+        return makeError("Invalid PID input (Kp, Ti, Ts > 0; Td >= 0)");
     const double ts = samplingTimeMs / 1000.0;
     const double ki = kp * ts / ti;
     const double kd = kp * td / ts;
@@ -1187,7 +1187,7 @@ inline CalcResult pidDiscrete(double kp, double ti, double td,
 }
 
 // --- Registry untuk UI ----------------------------------------------------
-// Satu tempat untuk menambah kalkulator baru; main.cpp tidak perlu diubah.
+// Satu tempat untuk menambah kalkulator baru; main.cpp tidak perlu dichange.
 
 // Batas maksimum input per kalkulator (dipakai juga oleh UI sebagai stride).
 inline constexpr int kMaxCalculatorInputs = 5;
@@ -1299,11 +1299,11 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          {2.0, 0.0, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return ahToCoulombs(in[0]); }},
-        {"Baterai & Energi", "Coulombs ke Ah", 1, {"Muatan (C)", "", ""},
+        {"Baterai & Energi", "Coulombs ke Ah", 1, {"Loadan (C)", "", ""},
          {7200.0, 0.0, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return coulombsToAh(in[0]); }},
-        {"Baterai & Energi", "Volts ke Joules", 2, {"Tegangan (V)", "Muatan (C)", ""},
+        {"Baterai & Energi", "Volts ke Joules", 2, {"Tegangan (V)", "Loadan (C)", ""},
          {12.0, 10.0, 0.0}, false,
          [](const double* in, CircuitType, double) {
              return voltsToJoules(in[0], in[1]); }},

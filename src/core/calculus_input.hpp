@@ -61,9 +61,9 @@ public:
                     // Cek apakah argumen ke-2 adalah "inf" atau nama variabel
                     std::string arg1 = trim(arguments[1]);
                     if (isLimitInfinity(arg1)) {
-                        // Hitung limit ke tak hingga via substitusi t = 1/x
+                        // Compute limit to infinity via substitution t = 1/x
                         point = evaluateScalar(arg1, solver, degreeMode);
-                        // Gunakan pendekatan berbeda: evaluasi di nilai besar
+                        // Use different approach: evaluate at large values
                         result = evaluateLimitAtInfinity(funcExpr, varName, solver);
                         return true;
                     }
@@ -89,7 +89,7 @@ public:
                     if (isInfinity(upper)) {
                         const double lower = evaluateScalar(arguments[2], solver, degreeMode);
                         result = ImproperIntegralEngine::integrateToInfinity(arguments[0], lower, solver);
-                        result.steps.insert(result.steps.begin(), "Integral tak wajar ∫ dari " + 
+                        result.steps.insert(result.steps.begin(), "Improper integral ∫ dari " + 
                             arguments[2] + " sampai ∞ dari " + arguments[0]);
                     } else {
                         const double lower = evaluateScalar(arguments[2], solver, degreeMode);
@@ -115,7 +115,7 @@ public:
                         if (isInfinity(arg2)) {
                             const double lower = evaluateScalar(arg1, solver, degreeMode);
                             result = ImproperIntegralEngine::integrateToInfinity(arguments[0], lower, solver);
-                            result.steps.insert(result.steps.begin(), "Integral tak wajar ∫ dari " + 
+                            result.steps.insert(result.steps.begin(), "Improper integral ∫ dari " + 
                                 arg1 + " sampai ∞ dari " + arguments[0]);
                         } else {
                             const double lower = evaluateScalar(arg1, solver, degreeMode);
@@ -132,7 +132,7 @@ public:
                         SolveResult innerRes;
                         if (tryEvaluate(func, solver, degreeMode, innerRes)) {
                             result = innerRes;
-                            result.steps.push_back("Evaluasi multiple integral lipat berhasil diselesaikan.");
+                            result.steps.push_back("Multiple integral evaluation completed.");
                             return true;
                         }
                     }
@@ -144,7 +144,7 @@ public:
                         result.textValue = symbolic.expression + " + C";
                         result.steps.push_back("Integral tak tentu: ∫ " + func + " d" + arg1);
                         result.steps.push_back("Dekomposisi pecahan parsial dan integrasi analitik.");
-                        result.steps.push_back("Hasil antiderivatif: " + symbolic.expression + " + C");
+                        result.steps.push_back("Antiderivative: " + symbolic.expression + " + C");
                     } else {
                         result = CalculusEngine::definiteIntegral(func, 0.0, 1.0, solver, degreeMode);
                         result.steps.insert(result.steps.begin(), "Integral ∫ " + func + " d" + arg1 + " (rentang numerik [0, 1])");
@@ -152,7 +152,7 @@ public:
                 } else if (arguments.size() == 1) {
                     result = CalculusEngine::definiteIntegral(arguments[0], 0.0, 1.0, solver, degreeMode);
                 } else {
-                    throw std::runtime_error("Format integral tidak sesuai; periksa jumlah argumen.");
+                    throw std::runtime_error("Invalid integral format; check argument count.");
                 }
             } else if (name == "sum" || name == "sigma") {
                 std::string var = "k";
@@ -166,10 +166,10 @@ public:
                     startStr = trim(arguments[1]);
                     endStr = trim(arguments[2]);
                 } else {
-                    throw std::runtime_error("Format sum/sigma: sum(ekspresi, start, end) atau sum(ekspresi, var, start, end)");
+                    throw std::runtime_error("sum/sigma format: sum(expr, start, end) or sum(expr, var, start, end)");
                 }
                 const int start = evaluateIntegerScalar(startStr, solver, degreeMode);
-                // Periksa apakah batas atas adalah tak hingga
+                // Check if upper bound is infinity
                 if (isInfinity(endStr)) {
                     // Deret tak hingga via InfiniteSeriesEngine
                     const auto ast = Parser::parse(func);
@@ -182,9 +182,9 @@ public:
                         ast, var, start, end, solver, degreeMode);
                     result.steps.push_back("Sigma Σ " + func + " untuk " + var + " = " + 
                         std::to_string(start) + " sampai " + std::to_string(end));
-                    result.steps.push_back("Nilai hasil = " + std::to_string(result.finalValue));
+                    result.steps.push_back("Result value = " + std::to_string(result.finalValue));
                     result.success = std::isfinite(result.finalValue);
-                    if (!result.success) throw std::runtime_error("Hasil sigma di luar rentang bilangan real.");
+                    if (!result.success) throw std::runtime_error("Sigma result out of real number range.");
                 }
             } else if (name == "product") {
                 requireArity(name, arguments, 1, 4);
@@ -208,7 +208,7 @@ public:
                 if (!rootResult.success) throw std::runtime_error(rootResult.errorMessage);
                 result.finalValue = rootResult.root;
                 result.success = true;
-                result.steps.push_back("Mencari akar " + arguments[0] + " = 0 pada [" + 
+                result.steps.push_back("Finding root " + arguments[0] + " = 0 pada [" + 
                     arguments[1] + ", " + arguments[2] + "]");
                 result.steps.push_back("Akar ditemukan: x = " + std::to_string(rootResult.root));
             } else if (name == "ode2" || name == "ode") {
@@ -373,7 +373,7 @@ private:
         SolveResult result;
         try {
             const auto ast = Parser::parse(funcExpr);
-            // Coba evaluasi di berbagai titik besar dan periksa konvergensi
+            // Try evaluating at large points and check convergence
             double prev = std::numeric_limits<double>::quiet_NaN();
             double candidate = 0.0;
             int stable = 0;

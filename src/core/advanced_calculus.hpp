@@ -98,12 +98,12 @@ public:
                 const double next = total + adjusted;
                 compensation = (next - total) - adjusted;
                 total = next;
-                if (!std::isfinite(total)) throw std::runtime_error("Jumlah deret melampaui rentang.");
+                if (!std::isfinite(total)) throw std::runtime_error("Series sum melampaui rentang.");
 
                 if (index >= 3 && std::abs(term.finalValue) <= tolerance * std::max(1.0, std::abs(total))) {
                     if (++smallTermCount >= 4) {
                         result.finalValue = total;
-                        result.steps.push_back("Jumlah deret dihitung sampai suku ke-" +
+                        result.steps.push_back("Series sum dihitung sampai suku ke-" +
                                                std::to_string(start + index) + ".");
                         result.steps.push_back("Hasil ≈ " + format(total));
                         result.success = true;
@@ -149,13 +149,13 @@ public:
                 const double fine = simpson(ast, left, right, 256, solver);
                 const double tail = fine + (fine - coarse) / 15.0;
                 if (!std::isfinite(tail) || !std::isfinite(total + tail))
-                    throw std::runtime_error("Integral tak wajar tidak menghasilkan nilai berhingga.");
+                    throw std::runtime_error("Improper integral tidak menghasilkan nilai berhingga.");
                 total += tail;
                 if (interval > 0 && std::abs(tail) <= tolerance * std::max(1.0, std::abs(total)) &&
                     std::abs(tail) <= previousTail) {
                     if (++smallTails >= 3) {
                         result.finalValue = total;
-                        result.steps.push_back("Integral tak wajar dihitung dengan metode Simpson adaptif per interval.");
+                        result.steps.push_back("Improper integral dihitung dengan metode Simpson adaptif per interval.");
                         result.steps.push_back("Nilai hampiran integral = " + format(total));
                         result.success = true;
                         return result;
@@ -353,7 +353,7 @@ private:
         if (node->type == NodeType::UNARY_FUNC) {
             double coefficient = 0.0, offset = 0.0;
             if (!linearForm(node->left, variableName, coefficient, offset))
-                throw std::runtime_error("Argumen fungsi harus linear terhadap variabel integrasi.");
+                throw std::runtime_error("Argument fungsi harus linear terhadap variabel integrasi.");
             if (coefficient == 0.0)
                 return binary("*", node, variable(variableName));
             if (node->text == "exp")

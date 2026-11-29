@@ -97,17 +97,17 @@ private:
             case WordSize::U32: return 32;
             case WordSize::U64: return 64;
         }
-        throw std::invalid_argument("Ukuran word tidak valid");
+        throw std::invalid_argument("Invalid word size");
     }
 
     static void validateShift(int shift, WordSize ws) {
         if (shift < 0 || shift >= bitWidth(ws))
-            throw std::out_of_range("Posisi shift di luar rentang ukuran word");
+            throw std::out_of_range("Shift position out of word size range");
     }
 
     static void validateBit(int bit, WordSize ws) {
         if (bit < 0 || bit >= bitWidth(ws))
-            throw std::out_of_range("Posisi bit di luar rentang ukuran word");
+            throw std::out_of_range("Bit position out of word size range");
     }
 };
 
@@ -263,7 +263,7 @@ public:
             {"MiB", "Mebibyte",       "Data", 1024.0 * 1024.0},
             {"GiB", "Gibibyte",       "Data", 1024.0 * 1024.0 * 1024.0},
 
-            // Besaran listrik yang umum digunakan
+            // Besaran listrik yang umum diuse
             {"C",   "Coulomb",        "Electric charge", 1.0},
             {"mC",  "Millicoulomb",   "Electric charge", 1e-3},
             {"uC",  "Microcoulomb",   "Electric charge", 1e-6},
@@ -405,7 +405,7 @@ namespace EmbeddedCalc {
         res.formula = "IEEE-754 Float32 Raw Bits";
         res.note = "Nilai float: " + ElectricalCalc::fmtNumber(value) + "\n" +
                    "Hex Raw: " + oss.str() + "\n" +
-                   "Gunakan hex ini untuk debugging protokol Modbus/CAN.";
+                   "Use this hex for debugging Modbus/CAN protocols.";
         res.showEngineering = false;
         res.success = true;
         return res;
@@ -435,7 +435,7 @@ namespace EmbeddedCalc {
     inline CalcResult uartBaudRate(double fClkHz, double targetBaud) {
         CalcResult res;
         if (fClkHz <= 0.0 || targetBaud <= 0.0) {
-            res.errorMsg = "Input harus > 0";
+            res.errorMsg = "Input must be > 0";
             return res;
         }
         double usartDiv = fClkHz * 1000.0 / (16.0 * targetBaud);
@@ -453,7 +453,7 @@ namespace EmbeddedCalc {
                    "Actual Baud: " + ElectricalCalc::fmtNumber(actualBaud) + "\n" +
                    "Error: " + ElectricalCalc::fmtNumber(errorPct) + " %";
         if (errorPct > 2.5) {
-            res.note += "\nPERINGATAN: Error > 2.5%. Risiko framing error pada UART!";
+            res.note += "\nWARNING: Error > 2.5%. Risiko framing error pada UART!";
         }
         res.showEngineering = false;
         res.success = true;

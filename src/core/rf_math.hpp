@@ -8,7 +8,7 @@ namespace Vektorix::RFCalc {
     inline CalcResult fspl(double distanceKm, double frequencyMhz) {
         CalcResult res;
         if (distanceKm <= 0.0 || frequencyMhz <= 0.0) {
-            res.errorMsg = "Jarak dan frekuensi harus > 0";
+            res.errorMsg = "Distance and frequency must be > 0";
             return res;
         }
         res.value = 20.0 * std::log10(distanceKm) + 20.0 * std::log10(frequencyMhz) + 32.44;
@@ -22,7 +22,7 @@ namespace Vektorix::RFCalc {
     inline CalcResult vswrToReturnLoss(double vswr) {
         CalcResult res;
         if (vswr < 1.0) {
-            res.errorMsg = "VSWR minimal 1.0";
+            res.errorMsg = "VSWR minimum 1.0";
             return res;
         }
         double gamma = (vswr - 1.0) / (vswr + 1.0);
@@ -48,7 +48,7 @@ namespace Vektorix::RFCalc {
     inline CalcResult antennaLength(double freqMhz, double velocityFactor) {
         CalcResult res;
         if (freqMhz <= 0.0 || velocityFactor <= 0.0 || velocityFactor > 1.0) {
-            res.errorMsg = "Input tidak valid (VF 0-1)";
+            res.errorMsg = "Invalid input (VF 0-1)";
             return res;
         }
         double lambdaMeters = (299792458.0 / (freqMhz * 1e6)) * velocityFactor;
@@ -143,7 +143,7 @@ namespace Vektorix::RFCalc {
         // Validate power of 2
         int n = fftSize;
         while (n > 1 && n % 2 == 0) n /= 2;
-        if (n != 1) { res.errorMsg = "FFT size harus pangkat 2"; return res; }
+        if (n != 1) { res.errorMsg = "FFT size must be power of 2"; return res; }
 
         double fsHz = samplingRateKhz * 1000.0;
         double resolution = fsHz / fftSize;
@@ -190,7 +190,7 @@ namespace Vektorix::RFCalc {
     inline CalcResult radiatedEmission(double freqMhz, double loopAreaCm2, double currentMa, double distanceM) {
         CalcResult res;
         if (freqMhz <= 0 || loopAreaCm2 <= 0 || currentMa <= 0 || distanceM <= 0) {
-            res.errorMsg = "Semua input harus > 0";
+            res.errorMsg = "All inputs must be > 0";
             return res;
         }
         double eUvM = 263e-16 * (freqMhz * freqMhz * loopAreaCm2 * currentMa) / distanceM;
@@ -210,7 +210,7 @@ namespace Vektorix::RFCalc {
     inline CalcResult crosstalkNext(double spacingMm, double heightMm, double riseTimeNs, double propDelayNs) {
         CalcResult res;
         if (spacingMm <= 0 || heightMm <= 0 || riseTimeNs <= 0 || propDelayNs <= 0) {
-            res.errorMsg = "Semua input harus > 0";
+            res.errorMsg = "All inputs must be > 0";
             return res;
         }
         double sH = spacingMm / heightMm;
@@ -223,7 +223,7 @@ namespace Vektorix::RFCalc {
         res.formula = "NEXT ≈ -20log(s/h x tr/(2 x t_pd))";
         res.note = "s/h = " + fmtNumber(sH, 4) + "\\n"
                  + "tr/(2 x t_pd) = " + fmtNumber(ratio, 4) + "\\n"
-                 + "Semakin besar (kurang negatif) = crosstalk lebih parah.";
+                 + "Semakin besar (less negatif) = crosstalk more parah.";
         res.success = true;
         return res;
     }

@@ -703,7 +703,7 @@ int main() {
 
             if (successCount == 0) {
                 surf3d.error = firstError.empty()
-                    ? "Tidak ada titik yang bisa dievaluasi."
+                    ? "Tidak ada titik yang can dievaluasi."
                     : firstError;
                 surf3d.xData.clear();
                 surf3d.yData.clear();
@@ -802,7 +802,7 @@ int main() {
 
                     // Rincian langkah-langkah sistematis
                     lastResult.steps.clear();
-                    lastResult.steps.push_back("Ekspresi kompleks: " + std::string(inputBuf));
+                    lastResult.steps.push_back("Complex expression: " + std::string(inputBuf));
                     lastResult.steps.push_back("Bentuk Kartesius z = a + bi:");
                     lastResult.steps.push_back("  - Bagian Real (Re) = " + std::to_string(re));
                     lastResult.steps.push_back("  - Bagian Imajiner (Im) = " + std::to_string(im));
@@ -834,24 +834,24 @@ int main() {
         const auto ast = Vektorix::Parser::parse(expression);
         const auto result = solver.evaluate(ast, degreeMode);
         if (!result.success) throw std::runtime_error(result.errorMessage);
-        if (!std::isfinite(result.finalValue)) throw std::runtime_error(std::string(fieldName) + " harus bernilai real.");
+        if (!std::isfinite(result.finalValue)) throw std::runtime_error(std::string(fieldName) + " must bernilai real.");
         return result.finalValue;
     };
     
     auto runCalculusTemplate = [&]() {
         try {
             if (calculusTemplateOperation == CalculusTemplateOperation::Limit) {
-                if (limitExpressionBuf[0] == '\0') throw std::runtime_error("Masukkan fungsi f(x) untuk limit.");
+                if (limitExpressionBuf[0] == '\0') throw std::runtime_error("Enter fungsi f(x) untuk limit.");
                 const double point = evaluateTemplateValue(limitPointBuf, "titik limit");
                 lastResultExpression = "lim (x -> " + std::string(limitPointBuf) + ") " + limitExpressionBuf;
                 lastResult = Vektorix::LimitEngine::evaluate(limitExpressionBuf, point, solver);
             } else if (calculusTemplateOperation == CalculusTemplateOperation::Derivative) {
-                if (derivativeExpressionBuf[0] == '\0') throw std::runtime_error("Masukkan fungsi f(x) untuk turunan.");
+                if (derivativeExpressionBuf[0] == '\0') throw std::runtime_error("Enter fungsi f(x) untuk turunan.");
                 const double point = evaluateTemplateValue(derivativePointBuf, "titik turunan");
                 lastResultExpression = "d/dx (" + std::string(derivativeExpressionBuf) + ") pada x = " + derivativePointBuf;
                 lastResult = Vektorix::CalculusEngine::derivativeAt(derivativeExpressionBuf, point, solver, degreeMode);
             } else {
-                if (integralExpressionBuf[0] == '\0') throw std::runtime_error("Masukkan fungsi f(x) untuk integral.");
+                if (integralExpressionBuf[0] == '\0') throw std::runtime_error("Enter fungsi f(x) untuk integral.");
                 const double lower = evaluateTemplateValue(integralLowerBuf, "batas bawah");
                 const double upper = evaluateTemplateValue(integralUpperBuf, "batas atas");
                 lastResultExpression = "integral dari " + std::string(integralLowerBuf) + " sampai " + integralUpperBuf + " (" + integralExpressionBuf + ") dx";
@@ -898,12 +898,12 @@ int main() {
     struct CommandItem { std::string name; std::string category; Vektorix::TI84Tab tab; int calcIndex; };
     static std::vector<CommandItem> allCommands;
     if (allCommands.empty()) {
-        allCommands.push_back({"Kalkulator Utama", "Tab", Vektorix::TI84Tab::CALC_MAIN, -1});
-        allCommands.push_back({"Grafik & Plotting", "Tab", Vektorix::TI84Tab::GRAPH_Y_EDITOR, -1});
+        allCommands.push_back({"Main Calculator", "Tab", Vektorix::TI84Tab::CALC_MAIN, -1});
+        allCommands.push_back({"Graph & Plotting", "Tab", Vektorix::TI84Tab::GRAPH_Y_EDITOR, -1});
         allCommands.push_back({"Visualisasi 4D", "Tab", Vektorix::TI84Tab::COMPLEX_4D, -1});
         allCommands.push_back({"Kalkulator Elektrikal", "Tab", Vektorix::TI84Tab::ELECTRICAL_PHYSICS, -1});
         allCommands.push_back({"Matriks 3x3", "Tab", Vektorix::TI84Tab::MATRIX_SOLVER, -1});
-        allCommands.push_back({"Embedded & Konversi", "Tab", Vektorix::TI84Tab::EMBEDDED_QALCULATE, -1});
+        allCommands.push_back({"Embedded & Convert", "Tab", Vektorix::TI84Tab::EMBEDDED_QALCULATE, -1});
         const auto& cpSpecs = Vektorix::ElectricalCalc::calculatorSpecs();
         for (int i = 0; i < (int)cpSpecs.size(); ++i) {
             allCommands.push_back({ cpSpecs[i].name, "Electrical: " + std::string(cpSpecs[i].group),
@@ -994,8 +994,8 @@ int main() {
         };
 
         // Navigation Bar Depan: Tampilan Bersih & Lengkap
-        modeButton("Kalkulator Utama", Vektorix::TI84Tab::CALC_MAIN); ImGui::SameLine();
-        modeButton("Grafik & Plotting", Vektorix::TI84Tab::GRAPH_Y_EDITOR); ImGui::SameLine();
+        modeButton("Main Calculator", Vektorix::TI84Tab::CALC_MAIN); ImGui::SameLine();
+        modeButton("Graph & Plotting", Vektorix::TI84Tab::GRAPH_Y_EDITOR); ImGui::SameLine();
         modeButton("Electrical", Vektorix::TI84Tab::ELECTRICAL_PHYSICS); ImGui::SameLine();
         modeButton("Embedded", Vektorix::TI84Tab::EMBEDDED_QALCULATE); ImGui::SameLine();
         
@@ -1013,16 +1013,16 @@ int main() {
         ImGui::SameLine();
         if (ImGui::Button("Tools Ekstra")) ImGui::OpenPopup("ExtraToolsPopup");
         if (ImGui::BeginPopup("ExtraToolsPopup")) {
-            if (ImGui::MenuItem("Tabel Nilai Fungsi")) activeTab = Vektorix::TI84Tab::FUNCTION_TABLE;
-            if (ImGui::MenuItem("Matriks 3x3")) activeTab = Vektorix::TI84Tab::MATRIX_SOLVER;
-            if (ImGui::MenuItem("Elektrikal & Rangkaian RLC")) activeTab = Vektorix::TI84Tab::ELECTRICAL_PHYSICS;
-            if (ImGui::MenuItem("Biner & Satuan")) activeTab = Vektorix::TI84Tab::EMBEDDED_QALCULATE;
-            if (ImGui::MenuItem("Pengelola Satuan")) showUnitManager = true;
-            if (ImGui::MenuItem("Hitung dari Gambar (OCR)")) activeTab = Vektorix::TI84Tab::IMAGE_OCR;
-            if (ImGui::MenuItem("Visualisasi Kompleks 4D")) activeTab = Vektorix::TI84Tab::COMPLEX_4D;
-            if (ImGui::MenuItem("Grafik Permukaan 3D (4D)")) activeTab = Vektorix::TI84Tab::GRAPH_3D;
+            if (ImGui::MenuItem("Function Value Table")) activeTab = Vektorix::TI84Tab::FUNCTION_TABLE;
+            if (ImGui::MenuItem("Matrix 3x3")) activeTab = Vektorix::TI84Tab::MATRIX_SOLVER;
+            if (ImGui::MenuItem("Electrical & RLC Circuit")) activeTab = Vektorix::TI84Tab::ELECTRICAL_PHYSICS;
+            if (ImGui::MenuItem("Binary & Units")) activeTab = Vektorix::TI84Tab::EMBEDDED_QALCULATE;
+            if (ImGui::MenuItem("Unit Manager")) showUnitManager = true;
+            if (ImGui::MenuItem("Calculate from Image (OCR)")) activeTab = Vektorix::TI84Tab::IMAGE_OCR;
+            if (ImGui::MenuItem("Complex 4D Visualization")) activeTab = Vektorix::TI84Tab::COMPLEX_4D;
+            if (ImGui::MenuItem("Surface Plot 3D (4D)")) activeTab = Vektorix::TI84Tab::GRAPH_3D;
             ImGui::Separator();
-            if (ImGui::MenuItem("Atur Pintasan Keyboard")) showKeySettings = true;
+            if (ImGui::MenuItem("Keyboard Shortcuts")) showKeySettings = true;
             ImGui::EndPopup();
         }
         ImGui::Separator();
@@ -1046,7 +1046,7 @@ int main() {
                 ImGui::InvisibleButton(id, ImVec2(-1.0f, splitterHeight));
                 const bool hovered = ImGui::IsItemHovered(); const bool active = ImGui::IsItemActive();
                 if (hovered || active) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-                if (hovered) ImGui::SetTooltip("Seret untuk mengubah tinggi panel");
+                if (hovered) ImGui::SetTooltip("Seret untuk mengchange tinggi panel");
                 if (active) value = std::clamp(value + ImGui::GetIO().MouseDelta.y, minimum, maximum);
                 const ImVec2 min = ImGui::GetItemRectMin(); const ImVec2 max = ImGui::GetItemRectMax();
                 const ImU32 color = active ? IM_COL32(190, 190, 190, 255) : (hovered ? IM_COL32(145, 145, 145, 255) : IM_COL32(95, 95, 95, 220));
@@ -1063,12 +1063,12 @@ int main() {
 
             ImGui::BeginChild("CalculationDisplay", ImVec2(0, resultPaneHeight), true);
             if (!lastResultExpression.empty()) {
-                ImGui::TextDisabled("EKSPRESI");
+                ImGui::TextDisabled("EXPRESSION");
                 const std::string formattedExpression = formatMathNotation(lastResultExpression);
                 ImGui::TextWrapped("%s", formattedExpression.c_str());
                 ImGui::Separator();
                 if (lastResult.success) {
-                    ImGui::TextDisabled("HASIL");
+                    ImGui::TextDisabled("RESULT");
                     const float desiredResultFont = zoomFontSizes[appliedZoomIndex] * 1.6f;
                     const auto resultFont = std::lower_bound(zoomFontSizes.begin(), zoomFontSizes.end(), desiredResultFont);
                     const int resultFontIndex = static_cast<int>(std::min(resultFont - zoomFontSizes.begin(), static_cast<std::ptrdiff_t>(zoomFonts.size() - 1)));
@@ -1080,7 +1080,7 @@ int main() {
                         ImGui::TextColored(ImVec4(0.92f, 0.92f, 0.92f, 1.0f), "%.12g", lastResult.finalValue);
                     }
                     ImGui::PopFont();
-                    if (!lastResult.steps.empty() && ImGui::CollapsingHeader("Lihat langkah")) {
+                    if (!lastResult.steps.empty() && ImGui::CollapsingHeader("Show steps")) {
                         for (size_t i = 0; i < lastResult.steps.size(); ++i) {
                             const std::string formattedStep = formatMathNotation(lastResult.steps[i]);
                             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.82f, 0.87f, 0.92f, 1.0f));
@@ -1092,11 +1092,11 @@ int main() {
                     ImGui::TextColored(ImVec4(0.95f, 0.48f, 0.45f, 1.0f), "%s", lastResult.errorMessage.c_str());
                 }
             } else {
-                ImGui::TextDisabled("Masukkan ekspresi matematika untuk mulai menghitung.");
+                ImGui::TextDisabled("Enter a math expression to start calculating.");
             }
-            if (!calcMainHistory.empty() && ImGui::CollapsingHeader("Riwayat Perhitungan")) {
+            if (!calcMainHistory.empty() && ImGui::CollapsingHeader("Calculation History")) {
                 static char histSearch[64] = "";
-                ImGui::InputTextWithHint("##histSearch", "Cari...", histSearch, sizeof(histSearch));
+                ImGui::InputTextWithHint("##histSearch", "Search...", histSearch, sizeof(histSearch));
                 std::string searchLower = histSearch;
                 std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(), ::tolower);
                 for (auto it = calcMainHistory.rbegin(); it != calcMainHistory.rend(); ++it) {
@@ -1109,7 +1109,7 @@ int main() {
                     ImGui::SameLine();
                     ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.5f, 1.0f), "= %s", it->result.c_str());
                     ImGui::SameLine();
-                    if (ImGui::SmallButton(("Muat##" + it->expression).c_str())) {
+                    if (ImGui::SmallButton(("Load##" + it->expression).c_str())) {
                         std::strncpy(inputBuf, it->expression.c_str(), sizeof(inputBuf) - 1);
                         inputBuf[sizeof(inputBuf) - 1] = '\0';
                         cursorPos = (int)std::strlen(inputBuf);
@@ -1131,7 +1131,7 @@ int main() {
             };
             
             ImGui::BeginChild("ExpressionPanel", ImVec2(0, expressionHeight), true);
-            ImGui::TextDisabled("Ekspresi  |  Enter: hitung, Ctrl+Enter: baris baru");
+            ImGui::TextDisabled("Expression  |  Enter: calculate, Ctrl+Enter: new line");
             
             if (inputCursor.refocus) { ImGui::SetKeyboardFocusHere(); inputCursor.refocus = false; }
             
@@ -1149,7 +1149,7 @@ int main() {
             int slotCounter = 0;
             int activeSlotIdx = -1;
             
-            // Cari apakah kursor sedang menunjuk salah satu slot '?'
+            // Search apakah kursor sedang menunjuk salah satu slot '?'
             std::string curText(inputBuf);
             std::vector<int> qmarkIndices;
             for (size_t ci = 0; ci < curText.size(); ++ci) {
@@ -1232,7 +1232,7 @@ int main() {
                 const std::string preview = formatMathNotation(inputBuf);
                 ImGui::TextColored(ImVec4(0.75f, 0.85f, 1.0f, 1.0f), "%s", preview.c_str());
             } else {
-                ImGui::TextDisabled("Pratinjau rumus interaktif: ketik di keyboard atau klik simbol keypad");
+                ImGui::TextDisabled("Interactive formula preview: type on keyboard or click keypad symbols");
             }
             if (ImGui::IsMouseClicked(0) && ImGui::IsWindowHovered()) {
                 const ImVec2 mouseP = ImGui::GetMousePos();
@@ -1278,7 +1278,7 @@ int main() {
                     calcMainHistory.push_back(he);
                     if (calcMainHistory.size() > 50) calcMainHistory.erase(calcMainHistory.begin());
                     Vektorix::CalcHistory::saveToFile(historyPath, calcMainHistory);
-                    // Mulai ulang: kosongkan input agar user bisa langsung mengetik baru
+                    // Mulai ulang: kosongkan input agar user can langsung mengetik baru
                     inputBuf[0] = '\0';
                     cursorPos = 0;
                     inputCursor.refocus = true;
@@ -1309,7 +1309,7 @@ int main() {
                     calcMainHistory.push_back(he);
                     if (calcMainHistory.size() > 50) calcMainHistory.erase(calcMainHistory.begin());
                     Vektorix::CalcHistory::saveToFile(historyPath, calcMainHistory);
-                    // Mulai ulang: kosongkan input agar user bisa langsung mengetik baru
+                    // Mulai ulang: kosongkan input agar user can langsung mengetik baru
                     inputBuf[0] = '\0';
                     cursorPos = 0;
                     inputCursor.refocus = true;
@@ -1499,7 +1499,7 @@ int main() {
                 ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
                 ImGui::SetNextWindowSize(ImVec2(std::min(680.0f * uiScale, keypadWidth * 0.85f), 0.0f), ImGuiCond_Appearing);
                 if (ImGui::BeginPopupModal("Kalkulus##CalculusComposer", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-                    ImGui::TextDisabled("Hasil numerik; isi fungsi dan batas.");
+                    ImGui::TextDisabled("Numeric result; enter function and bounds.");
                     const float composerWidth = ImGui::GetContentRegionAvail().x;
                     const float modeWidth = (composerWidth - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
                     if (ImGui::Button("Limit", ImVec2(modeWidth, 34.0f * uiScale))) calculusTemplateOperation = CalculusTemplateOperation::Limit;
@@ -1511,10 +1511,10 @@ int main() {
                         ImGui::TextUnformatted("lim"); ImGui::SameLine(); ImGui::TextDisabled("x â†’"); ImGui::SameLine();
                         ImGui::SetNextItemWidth(110.0f * uiScale); ImGui::InputTextWithHint("##limitPoint", "titik a", limitPointBuf, sizeof(limitPointBuf));
                         ImGui::SameLine(); ImGui::SetNextItemWidth(std::max(220.0f * uiScale, composerWidth * 0.52f));
-                        ImGui::InputTextWithHint("##limitExpression", "fungsi f(x)", limitExpressionBuf, sizeof(limitExpressionBuf));
+                        ImGui::InputTextWithHint("##limitExpression", "function f(x)", limitExpressionBuf, sizeof(limitExpressionBuf));
                     } else if (calculusTemplateOperation == CalculusTemplateOperation::Derivative) {
                         ImGui::TextUnformatted("d/dx"); ImGui::SameLine(); ImGui::SetNextItemWidth(std::max(220.0f * uiScale, composerWidth * 0.50f));
-                        ImGui::InputTextWithHint("##derivativeExpression", "fungsi f(x)", derivativeExpressionBuf, sizeof(derivativeExpressionBuf));
+                        ImGui::InputTextWithHint("##derivativeExpression", "function f(x)", derivativeExpressionBuf, sizeof(derivativeExpressionBuf));
                         ImGui::SameLine(); ImGui::TextDisabled("x ="); ImGui::SameLine(); ImGui::SetNextItemWidth(110.0f * uiScale);
                         ImGui::InputTextWithHint("##derivativePoint", "titik a", derivativePointBuf, sizeof(derivativePointBuf));
                     } else {
@@ -1522,11 +1522,11 @@ int main() {
                         ImGui::SetNextItemWidth(120.0f * uiScale); ImGui::InputTextWithHint("##integralUpper", "batas atas", integralUpperBuf, sizeof(integralUpperBuf));
                         ImGui::SetNextItemWidth(120.0f * uiScale); ImGui::InputTextWithHint("##integralLower", "batas bawah", integralLowerBuf, sizeof(integralLowerBuf));
                         ImGui::EndGroup(); ImGui::SameLine(); ImGui::SetNextItemWidth(std::max(220.0f * uiScale, composerWidth * 0.52f));
-                        ImGui::InputTextWithHint("##integralExpression", "fungsi f(x)", integralExpressionBuf, sizeof(integralExpressionBuf));
+                        ImGui::InputTextWithHint("##integralExpression", "function f(x)", integralExpressionBuf, sizeof(integralExpressionBuf));
                         ImGui::SameLine(); ImGui::TextUnformatted("dx");
                     }
                     ImGui::Spacing();
-                    if (ImGui::Button("Hitung", ImVec2(130.0f * uiScale, 34.0f * uiScale))) {
+                    if (ImGui::Button("Calculate", ImVec2(130.0f * uiScale, 34.0f * uiScale))) {
                         runCalculusTemplate(); if (lastResult.success) ImGui::CloseCurrentPopup();
                     }
                     ImGui::SameLine(); if (ImGui::Button("Batal", ImVec2(110.0f * uiScale, 34.0f * uiScale))) ImGui::CloseCurrentPopup();
@@ -1653,13 +1653,13 @@ int main() {
                     ImGui::InputText(("##yfunc" + std::to_string(f)).c_str(), yFuncs[f], 256);
                 }
                 ImGui::SetNextItemWidth(300); double minX = -10.0, maxX = 10.0;
-                ImGui::SliderScalar("Kursor TRACE (x)", ImGuiDataType_Double, &traceX, &minX, &maxX, "x = %.3f");
+                ImGui::SliderScalar("TRACE cursor (x)", ImGuiDataType_Double, &traceX, &minX, &maxX, "x = %.3f");
                 static std::vector<double> gx(600), gy[3]; for (int f = 0; f < 3; ++f) gy[f].resize(600);
                 for (int i = 0; i < 600; ++i) {
                     double x = -10.0 + (20.0 * i / 599.0); gx[i] = x;
                     for (int f = 0; f < 3; ++f) if (yEnabled[f]) { try { gy[f][i] = Vektorix::CalculusEngine::evalAt(graphFunctions[f], x, solver, degreeMode); } catch (...) { gy[f][i] = NAN; } }
                 }
-                if (ImPlot::BeginPlot("Kanvas Grafik", ImVec2(-1, -1))) {
+                if (ImPlot::BeginPlot("Graph Canvas", ImVec2(-1, -1))) {
                     ImPlot::SetupAxes("x", "f(x)");
                     for (int f = 0; f < 3; ++f) if (yEnabled[f]) {
                         std::string lbl = "Y" + std::to_string(f + 1); ImPlot::PlotLine(lbl.c_str(), gx.data(), gy[f].data(), 600);
@@ -1669,20 +1669,20 @@ int main() {
             }
             
             if (activeTab == Vektorix::TI84Tab::FUNCTION_TABLE) {
-                ImGui::TextDisabled("Tabel nilai fungsi");
+                ImGui::TextDisabled("Function value table");
                 ImGui::SetNextItemWidth(320.0f);
                 ImGui::InputText("##tableFunction", tableFuncBuf, sizeof(tableFuncBuf));
                 ImGui::SetNextItemWidth(120.0f);
-                ImGui::InputDouble("Mulai x", &tableStart, 0.0, 0.0, "%.8g");
+                ImGui::InputDouble("Start x", &tableStart, 0.0, 0.0, "%.8g");
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(120.0f);
-                ImGui::InputDouble("Langkah", &tableStep, 0.0, 0.0, "%.8g");
+                ImGui::InputDouble("Step", &tableStep, 0.0, 0.0, "%.8g");
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(100.0f);
-                ImGui::InputInt("Jumlah baris", &tableRowCount);
+                ImGui::InputInt("Row count", &tableRowCount);
                 tableRowCount = std::clamp(tableRowCount, 1, 1000);
 
-                if (ImGui::Button("Buat tabel")) {
+                if (ImGui::Button("Build table")) {
                     try {
                         auto function = Vektorix::Parser::parse(tableFuncBuf);
                         tableRows = Vektorix::FunctionTable::generate(
@@ -1718,24 +1718,24 @@ int main() {
             }
 
             if (activeTab == Vektorix::TI84Tab::CALCULUS_SOLVER) {
-                ImGui::TextDisabled("Kalkulus langsung");
+                ImGui::TextDisabled("Direct calculus");
                 ImGui::SetNextItemWidth(380.0f);
                 ImGui::InputText("##calcfunc", calcFuncBuf, sizeof(calcFuncBuf));
                 ImGui::SetNextItemWidth(160.0f);
-                ImGui::InputDouble("Titik turunan", &derivPointX, 0.0, 0.0, "%.8g");
+                ImGui::InputDouble("Derivative point", &derivPointX, 0.0, 0.0, "%.8g");
                 ImGui::SameLine();
-                if (ImGui::Button("Hitung turunan")) {
+                if (ImGui::Button("Compute derivative")) {
                     calcResult = Vektorix::CalculusEngine::derivativeAt(
                         calcFuncBuf, derivPointX, solver, degreeMode);
                     calcResultCalculated = true;
                 }
                 ImGui::SetNextItemWidth(160.0f);
-                ImGui::InputDouble("Batas bawah", &intLowerA, 0.0, 0.0, "%.8g");
+                ImGui::InputDouble("Lower bound", &intLowerA, 0.0, 0.0, "%.8g");
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(160.0f);
-                ImGui::InputDouble("Batas atas", &intUpperB, 0.0, 0.0, "%.8g");
+                ImGui::InputDouble("Upper bound", &intUpperB, 0.0, 0.0, "%.8g");
                 ImGui::SameLine();
-                if (ImGui::Button("Hitung integral")) {
+                if (ImGui::Button("Compute integral")) {
                     calcResult = Vektorix::CalculusEngine::definiteIntegral(
                         calcFuncBuf, intLowerA, intUpperB, solver, degreeMode);
                     calcResultCalculated = true;
@@ -1744,7 +1744,7 @@ int main() {
                     ImGui::TextColored(ImVec4(1.0f, 0.4f, 0.4f, 1.0f),
                                        "%s", calcResult.errorMessage.c_str());
                 } else if (calcResultCalculated && calcResult.success) {
-                    ImGui::Text("Hasil: %.12g", calcResult.finalValue);
+                    ImGui::Text("Result: %.12g", calcResult.finalValue);
                 }
             }
 
@@ -1792,7 +1792,7 @@ int main() {
                 ImGui::TextColored(ImVec4(0.20f, 0.85f, 0.75f, 1.0f),
                                    "Electrical Engineering Calculator");
                 ImGui::TextDisabled(
-                    "Presisi double (64-bit). Cari di kiri, isi nilai, lalu Hitung.");
+                    "Presisi double (64-bit). Search di kiri, isi nilai, lalu Calculate.");
                 ImGui::Spacing();
 
                 ImGui::Columns(2, "ElectricalSplit", true);
@@ -1800,13 +1800,13 @@ int main() {
 
                 static char elecSearch[64] = "";
                 ImGui::SetNextItemWidth(-1);
-                ImGui::InputTextWithHint("##ElecSearch", "Cari kalkulator...", elecSearch, sizeof(elecSearch));
+                ImGui::InputTextWithHint("##ElecSearch", "Search calculator...", elecSearch, sizeof(elecSearch));
                 ImGui::Separator();
                 ImGui::BeginChild("CalcList", ImVec2(0, -1), false);
                 std::string searchLower = elecSearch;
                 std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(), ::tolower);
                 if (!favoriteCalcs.empty()) {
-                    ImGui::TextDisabled("Favorit");
+                    ImGui::TextDisabled("Favorites");
                     for (int idx : favoriteCalcs) {
                         if (idx < 0 || idx >= (int)specs.size()) continue;
                         if (ImGui::Selectable(specs[idx].name, selectedCalc == idx)) {
@@ -1815,7 +1815,7 @@ int main() {
                     }
                     ImGui::Separator();
                 }
-                ImGui::TextDisabled("Semua Kalkulator");
+                ImGui::TextDisabled("All Calculators");
                 const char* currentGroup = nullptr;
                 for (int ii = 0; ii < (int)specs.size(); ++ii) {
                     std::string nameLower = specs[ii].name;
@@ -1840,11 +1840,11 @@ int main() {
                 ImGui::PushFont(zoomFonts[std::min((int)zoomFonts.size()-1, appliedZoomIndex + 1)]);
                 ImGui::TextColored(ImVec4(0.72f, 0.85f, 1.0f, 1.0f), "%s", spec.name);
                 ImGui::PopFont();
-                ImGui::TextDisabled("Grup: %s", spec.group);
+                ImGui::TextDisabled("Group: %s", spec.group);
                 ImGui::SameLine();
                 const char* starLabel = isFavorite(selectedCalc) ? "*" : "o";
                 if (ImGui::Button(starLabel, ImVec2(24.0f * uiScale, 0))) toggleFavorite(selectedCalc);
-                if (ImGui::IsItemHovered()) ImGui::SetTooltip(isFavorite(selectedCalc) ? "Hapus dari Favorit" : "Tambah ke Favorit");
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip(isFavorite(selectedCalc) ? "Remove from Favorites" : "Add to Favorites");
                 ImGui::Separator();
 
                 for (int i = 0; i < spec.inputCount; ++i) {
@@ -1864,7 +1864,7 @@ int main() {
 
                 if (spec.usesCircuit) {
                     ImGui::SetNextItemWidth(210.0f * uiScale);
-                    ImGui::Combo("Tipe Sirkuit", &circuitTypeInt, "DC\0AC 1-Phase\0AC 3-Phase\0");
+                    ImGui::Combo("Circuit Type", &circuitTypeInt, "DC\0AC 1-Phase\0AC 3-Phase\0");
                     if (circuitTypeInt > 0) {
                         ImGui::SameLine();
                         ImGui::SetNextItemWidth(150.0f * uiScale);
@@ -1874,7 +1874,7 @@ int main() {
                 }
 
                 ImGui::Spacing();
-                if (ImGui::Button("Hitung", ImVec2(120.0f * uiScale, 30.0f * uiScale))) {
+                if (ImGui::Button("Calculate", ImVec2(120.0f * uiScale, 30.0f * uiScale))) {
                     const auto circuitType = static_cast<CircuitType>(circuitTypeInt);
                     lastResult = spec.compute(values, circuitType, powerFactor);
                     resultIndex = selectedCalc;
@@ -1897,19 +1897,19 @@ int main() {
                 if (resultIndex == selectedCalc) {
                     ImGui::Separator();
                     if (lastResult.success) {
-                        ImGui::TextDisabled("Hasil");
+                        ImGui::TextDisabled("Result");
                         ImGui::TextColored(ImVec4(0.20f, 0.90f, 0.50f, 1.0f),
                                            "%.10g %s", lastResult.value, lastResult.unit.c_str());
                         ImGui::SameLine();
-                        if (ImGui::Button("Copy Hasil")) ImGui::OpenPopup("CopyMenuElec");
+                        if (ImGui::Button("Copy Result")) ImGui::OpenPopup("CopyMenuElec");
                         if (ImGui::BeginPopup("CopyMenuElec")) {
                             const std::string plainText = Vektorix::ElectricalCalc::fmtNumber(lastResult.value) + " " + lastResult.unit;
-                            if (ImGui::MenuItem("Copy Teks Biasa")) { ImGui::SetClipboardText(plainText.c_str()); copyFeedbackUntil = ImGui::GetTime() + 1.5; }
-                            if (ImGui::MenuItem("Copy Format C/C++")) {
+                            if (ImGui::MenuItem("Copy Plain Text")) { ImGui::SetClipboardText(plainText.c_str()); copyFeedbackUntil = ImGui::GetTime() + 1.5; }
+                            if (ImGui::MenuItem("Copy C/C++ Format")) {
                                 std::string code = "const double result = " + std::to_string(lastResult.value) + "; // " + lastResult.unit;
                                 ImGui::SetClipboardText(code.c_str()); copyFeedbackUntil = ImGui::GetTime() + 1.5;
                             }
-                            if (ImGui::MenuItem("Copy Format Python")) {
+                            if (ImGui::MenuItem("Copy Python Format")) {
                                 std::string code = "result = " + std::to_string(lastResult.value) + "  # " + lastResult.unit;
                                 ImGui::SetClipboardText(code.c_str()); copyFeedbackUntil = ImGui::GetTime() + 1.5;
                             }
@@ -1917,10 +1917,10 @@ int main() {
                         }
                         if (ImGui::GetTime() < copyFeedbackUntil) {
                             ImGui::SameLine();
-                            ImGui::TextColored(ImVec4(0.40f, 0.90f, 0.60f, 1.0f), "Tersalin!");
+                            ImGui::TextColored(ImVec4(0.40f, 0.90f, 0.60f, 1.0f), "Copied!");
                         }
-                        ImGui::TextDisabled("Rumus: %s", lastResult.formula.c_str());
-                        if (!lastResult.note.empty()) ImGui::TextDisabled("Catatan: %s", lastResult.note.c_str());
+                        ImGui::TextDisabled("Formula: %s", lastResult.formula.c_str());
+                        if (!lastResult.note.empty()) ImGui::TextDisabled("Note: %s", lastResult.note.c_str());
                         if (lastResult.showEngineering) {
                             ImGui::TextDisabled("Engineering: %s", Vektorix::ElectricalEngine::toEngineeringString(lastResult.value, lastResult.unit).c_str());
                         }
@@ -1929,9 +1929,9 @@ int main() {
                     }
                 }
 
-                if (!calcHistory.empty() && ImGui::CollapsingHeader("Riwayat Perhitungan")) {
+                if (!calcHistory.empty() && ImGui::CollapsingHeader("Calculation History")) {
                     static char histSearch[64] = "";
-                    ImGui::InputTextWithHint("##histSearch", "Cari...", histSearch, sizeof(histSearch));
+                    ImGui::InputTextWithHint("##histSearch", "Search...", histSearch, sizeof(histSearch));
                     std::string searchLower = histSearch;
                     std::transform(searchLower.begin(), searchLower.end(), searchLower.begin(), ::tolower);
                     for (auto it = calcHistory.rbegin(); it != calcHistory.rend(); ++it) {
@@ -1944,7 +1944,7 @@ int main() {
                         ImGui::SameLine();
                         ImGui::TextColored(ImVec4(0.2f, 0.9f, 0.5f, 1.0f), "= %s", it->result.c_str());
                         ImGui::SameLine();
-                        if (ImGui::SmallButton(("Muat##" + it->expression).c_str())) {
+                        if (ImGui::SmallButton(("Load##" + it->expression).c_str())) {
                             std::strncpy(inputBuf, it->expression.c_str(), sizeof(inputBuf) - 1);
                             inputBuf[sizeof(inputBuf) - 1] = '\0';
                             cursorPos = (int)std::strlen(inputBuf);
@@ -1956,7 +1956,7 @@ int main() {
 
 
                 ImGui::Spacing();
-                if (ImGui::CollapsingHeader("Rangkaian RLC (lanjutan)")) {
+                if (ImGui::CollapsingHeader("RLC Circuit (advanced)")) {
                     static double rlcR = 10.0, rlcL = 0.01, rlcC = 0.0001;
                     static Vektorix::ElectricalEngine::ResonanceResult resonance;
                     ImGui::SetNextItemWidth(140.0f);
@@ -1967,7 +1967,7 @@ int main() {
                     ImGui::SameLine();
                     ImGui::SetNextItemWidth(140.0f);
                     ImGui::InputDouble("C (Farad)", &rlcC, 0.0, 0.0, "%.10g");
-                    if (ImGui::Button("Hitung resonansi")) {
+                    if (ImGui::Button("Calculate resonansi")) {
                         resonance = Vektorix::ElectricalEngine::rlcResonance(
                             rlcR, rlcL, rlcC);
                     }
@@ -1986,18 +1986,18 @@ int main() {
                 static std::string embeddedBinary;
                 static std::string embeddedOctal;
                 static uint64_t embeddedDecimal = 0;
-                ImGui::TextDisabled("Konversi angka biner, oktal, desimal, dan hex");
-                ImGui::InputText("Nilai (0x, 0b, 0o, atau desimal)",
+                ImGui::TextDisabled("Convert angka biner, oktal, desimal, dan hex");
+                ImGui::InputText("Value (0x, 0b, 0o, or decimal)",
                                  embeddedInputBuf, sizeof(embeddedInputBuf));
-                ImGui::Combo("Ukuran word", &embeddedWordSize,
+                ImGui::Combo("Word size", &embeddedWordSize,
                              "8-bit\0" "16-bit\0" "32-bit\0" "64-bit\0");
-                if (ImGui::Button("Konversi")) {
+                if (ImGui::Button("Convert")) {
                     try {
                         std::string text(embeddedInputBuf);
                         text.erase(std::remove_if(text.begin(), text.end(), [](unsigned char c) {
                             return std::isspace(c) != 0;
                         }), text.end());
-                        if (text.empty()) throw std::invalid_argument("Masukkan nilai terlebih dahulu.");
+                        if (text.empty()) throw std::invalid_argument("Enter nilai termore dahulu.");
                         uint64_t value = 0;
                         if (text.rfind("0x", 0) == 0 || text.rfind("0X", 0) == 0)
                             value = std::stoull(text.substr(2), nullptr, 16);
@@ -2026,17 +2026,17 @@ int main() {
                     ImGui::TextUnformatted(embeddedHex.c_str());
                     ImGui::TextUnformatted(embeddedBinary.c_str());
                     ImGui::TextUnformatted(embeddedOctal.c_str());
-                    ImGui::Text("Desimal: %llu",
+                    ImGui::Text("Decimal: %llu",
                                 static_cast<unsigned long long>(embeddedDecimal));
                 }
 
                 ImGui::Separator();
-                ImGui::TextDisabled("Visualizer Bit-Field (klik bit untuk toggle):");
+                ImGui::TextDisabled("Bit-Field Visualizer (click bit to toggle):");
                 static uint32_t vizValue = 0;
                 int vizBits = (embeddedWordSize == 0) ? 8 :
                               (embeddedWordSize == 1) ? 16 : 32;
                 ImGui::SetNextItemWidth(220.0f * uiScale);
-                ImGui::InputScalar("Nilai (desimal)", ImGuiDataType_U32, &vizValue,
+                ImGui::InputScalar("Value (decimal)", ImGuiDataType_U32, &vizValue,
                                    nullptr, nullptr, "%u");
                 if (ImGui::BeginTable("BitFieldTable", 8,
                                       ImGuiTableFlags_SizingStretchSame)) {
@@ -2064,14 +2064,14 @@ int main() {
                 }
 
                 ImGui::Separator();
-                ImGui::TextDisabled("IEEE-754 Float32 -> Hex:");
+                ImGui::TextDisabled("IEEE-754 Float32 to Hex:");
                 static float ieeeVal = 0.0f;
                 static Vektorix::ElectricalCalc::CalcResult ieeeRes{};
                 static bool ieeeDone = false;
                 ImGui::SetNextItemWidth(160.0f * uiScale);
                 ImGui::InputFloat("Float value", &ieeeVal, 0.0f, 0.0f, "%.6f");
                 ImGui::SameLine();
-                if (ImGui::Button("Konversi IEEE")) {
+                if (ImGui::Button("Convert IEEE")) {
                     ieeeRes = Vektorix::EmbeddedCalc::ieee754FloatToHex(ieeeVal);
                     ieeeDone = true;
                 }
@@ -2093,7 +2093,7 @@ int main() {
                 ImGui::SetNextItemWidth(140.0f * uiScale);
                 ImGui::InputDouble("Target Baud", &uartBaud, 0.0, 0.0, "%.0f");
                 ImGui::SameLine();
-                if (ImGui::Button("Hitung BRR")) {
+                if (ImGui::Button("Calculate BRR")) {
                     uartRes = Vektorix::EmbeddedCalc::uartBaudRate(uartClk, uartBaud);
                     uartDone = true;
                 }
@@ -2109,7 +2109,7 @@ int main() {
                 }
 
                 ImGui::Separator();
-                ImGui::TextDisabled("Two's Complement (signed -> raw):");
+                ImGui::TextDisabled("Two's Complement (signed to raw):");
                 static int tcSigned = -1;
                 static int tcWord = 2; // 0=8,1=16,2=32,3=64
                 static Vektorix::ElectricalCalc::CalcResult tcRes{};
@@ -2120,7 +2120,7 @@ int main() {
                 ImGui::SetNextItemWidth(120.0f * uiScale);
                 ImGui::Combo("Word", &tcWord, "8-bit\016-bit\032-bit\064-bit\0");
                 ImGui::SameLine();
-                if (ImGui::Button("Konversi TC")) {
+                if (ImGui::Button("Convert TC")) {
                     int bits = (tcWord == 0) ? 8 : (tcWord == 1) ? 16 : (tcWord == 2) ? 32 : 64;
                     tcRes = Vektorix::EmbeddedCalc::twosComplement(tcSigned, bits);
                     tcDone = true;
@@ -2133,17 +2133,17 @@ int main() {
             }
 
             if (activeTab == Vektorix::TI84Tab::IMAGE_OCR) {
-                ImGui::TextDisabled("Input soal dari gambar / OCR");
-                if (ImGui::Button("Pilih gambar...")) {
+                ImGui::TextDisabled("Input problem from image / OCR");
+                if (ImGui::Button("Choose image...")) {
                     selectedImagePath = Vektorix::chooseImageFile();
                 }
                 if (!selectedImagePath.empty())
                     ImGui::TextWrapped("%s", selectedImagePath.filename().string().c_str());
                 ImGui::SetNextItemWidth(420.0f);
-                ImGui::InputTextMultiline("Hasil koreksi",
+                ImGui::InputTextMultiline("Correction result",
                                           ocrCorrectionBuf, sizeof(ocrCorrectionBuf),
                                           ImVec2(-1.0f, 120.0f));
-                if (ImGui::Button("Jalankan OCR lokal") &&
+                if (ImGui::Button("Run local OCR") &&
                     !selectedImagePath.empty() && !ocrRunning) {
                     ocrError.clear();
                     ocrRunning = true;
@@ -2170,7 +2170,7 @@ int main() {
 
             if (activeTab == Vektorix::TI84Tab::COMPLEX_4D) {
                 ImGui::TextColored(ImVec4(0.72f, 0.85f, 1.0f, 1.0f),
-                    "Domain Coloring 4D â€” w = f(z) di bidang kompleks");
+                    "Domain Coloring 4D â€” w = f(z) in complex plane");
                 ImGui::TextDisabled(
                     "Hue = argumen f(z); kecerahan = magnitude. "
                     "Zero dan pole terlihat sebagai pusaran warna.");
@@ -2387,9 +2387,9 @@ int main() {
 
             if (activeTab == Vektorix::TI84Tab::GRAPH_3D) {
                 ImGui::TextColored(ImVec4(0.72f, 0.85f, 1.0f, 1.0f),
-                    "Grafik Permukaan 3D + Parameter 4D");
+                    "Surface Plot 3D + 4D Parameter");
                 ImGui::TextDisabled(
-                    "z = f(x, y) dengan parameter tambahan. "
+                    "z = f(x, y) with additional parameter. "
                     "Drag = putar, scroll = zoom, drag kanan = geser.");
 
                 ImGui::SetNextItemWidth(420.0f * uiScale);
@@ -2529,7 +2529,7 @@ int main() {
                     }
                 } else if (surf3d.error.empty()) {
                     ImGui::TextDisabled(
-                        "Belum ada permukaan. Masukkan ekspresi lalu tekan Enter.");
+                        "No surface yet. Enter expression then press Enter.");
                 }
             }
 
@@ -2545,7 +2545,7 @@ int main() {
                              ImGuiWindowFlags_NoCollapse)) {
                 static char unitSearch[128] = "";
                 ImGui::SetNextItemWidth(-1.0f);
-                ImGui::InputTextWithHint("##UnitSearch", "Cari satuan",
+                ImGui::InputTextWithHint("##UnitSearch", "Search satuan",
                                          unitSearch, sizeof(unitSearch));
                 if (ImGui::BeginTable("UnitTable", 3,
                         ImGuiTableFlags_Borders | ImGuiTableFlags_RowBg |
@@ -2602,7 +2602,7 @@ int main() {
                     ImGui::TextDisabled("%s", action.binding.toString().c_str());
                     ImGui::PopID();
                 }
-                if (ImGui::Button("Simpan")) {
+                if (ImGui::Button("Save")) {
                     keyMapper.saveToFile((getExecutableDir() / "assets" / "config" / "keybindings.json").string());
                 }
             }
@@ -2616,7 +2616,7 @@ int main() {
             if (ImGui::Begin("Command Palette", &showCommandPalette, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize)) {
                 if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
                 ImGui::SetNextItemWidth(-1);
-                if (ImGui::InputTextWithHint("##cmdSearch", "Ketik perintah atau rumus (misal: ADC, Buck, Matrix)...", commandSearch, sizeof(commandSearch))) {
+                if (ImGui::InputTextWithHint("##cmdSearch", "Type command or formula (e.g. ADC, Buck, Matrix)...", commandSearch, sizeof(commandSearch))) {
                     commandSelectedIndex = 0;
                 }
                 ImGui::Separator();
@@ -2639,7 +2639,7 @@ int main() {
                     if (isSelected) ImGui::SetItemDefaultFocus();
                     ++displayCount;
                 }
-                if (displayCount == 0) ImGui::TextDisabled("Tidak ada hasil yang cocok.");
+                if (displayCount == 0) ImGui::TextDisabled("No matching results.");
                 if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) commandSelectedIndex = std::min(commandSelectedIndex + 1, std::max(displayCount - 1, 0));
                 if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) commandSelectedIndex = std::max(commandSelectedIndex - 1, 0);
                 if (ImGui::IsKeyPressed(ImGuiKey_Enter) && displayCount > 0) {

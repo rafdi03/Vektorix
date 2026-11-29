@@ -564,11 +564,11 @@ int main() {
         auto tj = junctionTemperature(25.0, 1.0, 50.0, 125.0);
         check(tj.success && std::abs(tj.value - 75.0) < 1e-12,
               "thermal: junction temperature");
-        check(tj.note.find("aman") != std::string::npos,
+        check(tj.note.find("safe") != std::string::npos,
               "thermal: margin note when safe");
         auto tjHot = junctionTemperature(25.0, 3.0, 50.0, 125.0);
         check(tjHot.value == 175.0 &&
-              tjHot.note.find("MELEBIHI") != std::string::npos,
+              tjHot.note.find("EXCEEDS") != std::string::npos,
               "thermal: over-temperature warning");
 
         auto cRate = batteryCRate(1000.0, 2000.0);
@@ -624,7 +624,7 @@ int main() {
               "loop: 20 mA -> 100 %");
         check(std::abs(currentLoopScaling(4.0, 0.0, 100.0).value - 0.0) < 1e-12,
               "loop: 4 mA -> 0 %");
-        check(currentLoopScaling(3.0, 0.0, 100.0).note.find("PERINGATAN") !=
+        check(currentLoopScaling(3.0, 0.0, 100.0).note.find("WARNING") !=
                   std::string::npos,
               "loop: under-range warning");
 
@@ -711,7 +711,7 @@ int main() {
               "ring: 0.6/0.3 pad-drill -> 0.10 mm");
         auto ringThin = annularRing(0.30, 0.25, 0.02);
         check(ringThin.success &&
-              ringThin.note.find("PERINGATAN") != std::string::npos,
+              ringThin.note.find("WARNING") != std::string::npos,
               "ring: warn when below 0.05 mm");
         check(!annularRing(0.3, 0.4, 0.02).success,
               "ring: reject pad <= drill");

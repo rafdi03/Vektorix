@@ -64,7 +64,7 @@ public:
             double integral = (h / 3.0) * (fa + 4.0 * sumOdd + 2.0 * sumEven + fb);
             if (std::abs(integral) < 1e-11) integral = 0.0;
 
-            res.steps.push_back("Hitung integral tentu: int(" + funcExpr + ") dx dari a=" + std::to_string(a) + " ke b=" + std::to_string(b));
+            res.steps.push_back("Definite integral: int(" + funcExpr + ") dx dari a=" + std::to_string(a) + " ke b=" + std::to_string(b));
             res.steps.push_back("Metode: Aturan Simpson Komposit (n = 1000 partisi, h = " + std::to_string(h) + ")");
             res.steps.push_back("Nilai batas bawah f(a) = " + std::to_string(fa) + ", batas atas f(b) = " + std::to_string(fb));
             res.steps.push_back("Akumulasi luas partisi = " + std::to_string(integral));
