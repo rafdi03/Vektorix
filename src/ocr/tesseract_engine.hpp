@@ -29,10 +29,10 @@ public:
             L"VEKTORIX_TESSERACT_PATH", configured, MAX_PATH);
         if (configuredLength > 0) {
             if (configuredLength >= MAX_PATH)
-                throw std::runtime_error("VEKTORIX_TESSERACT_PATH terlalu panjang.");
+                throw std::runtime_error("VEKTORIX_TESSERACT_PATH is too long.");
             std::filesystem::path path(configured);
             if (!std::filesystem::is_regular_file(path))
-                throw std::runtime_error("File pada VEKTORIX_TESSERACT_PATH tidak ditemukan.");
+                throw std::runtime_error("File at VEKTORIX_TESSERACT_PATH not found.");
             return path;
         }
 
@@ -57,7 +57,7 @@ public:
         OcrResult result;
         if (language.empty() || language.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ+-") !=
                                     std::string::npos) {
-            result.errorMessage = "Kode bahasa OCR tidak valid.";
+            result.errorMessage = "Invalid OCR language code.";
             return result;
         }
         std::filesystem::path executable;
@@ -69,11 +69,11 @@ public:
         }
         if (executable.empty()) {
             result.errorMessage =
-                "Tesseract tidak ditemukan. Pasang Tesseract OCR atau set VEKTORIX_TESSERACT_PATH.";
+                "Tesseract not found. Install Tesseract OCR or set VEKTORIX_TESSERACT_PATH.";
             return result;
         }
         if (!std::filesystem::is_regular_file(imagePath)) {
-            result.errorMessage = "File gambar tidak ditemukan.";
+            result.errorMessage = "Image file not found.";
             return result;
         }
         static std::atomic<unsigned long> sequence{0};
@@ -86,18 +86,18 @@ public:
                      std::to_wstring(sequence.fetch_add(1)));
                 if (std::filesystem::create_directory(tempDir, fsError)) break;
                 if (fsError && fsError != std::errc::file_exists) {
-                    result.errorMessage = "Tidak dapat membuat direktori sementara OCR.";
+                    result.errorMessage = "Cannot create temporary OCR directory.";
                     return result;
                 }
                 fsError.clear();
                 tempDir.clear();
             }
         } catch (const std::exception& error) {
-            result.errorMessage = std::string("Gagal menyiapkan file sementara OCR: ") + error.what();
+            result.errorMessage = std::string("Failed to prepare temporary OCR file: ") + error.what();
             return result;
         }
         if (tempDir.empty()) {
-            result.errorMessage = "Tidak dapat membuat direktori sementara OCR.";
+            result.errorMessage = "Cannot create temporary OCR directory.";
             return result;
         }
 
@@ -122,7 +122,7 @@ public:
         PROCESS_INFORMATION process{};
         if (!CreateProcessW(executable.c_str(), mutableCommand.data(), nullptr, nullptr, FALSE,
                             CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process)) {
-            result.errorMessage = "Tesseract gagal dijalankan (kode Windows " +
+            result.errorMessage = "Failed to launch Tesseract (Windows code " +
                                   std::to_string(GetLastError()) + ").";
             return result;
         }
@@ -131,28 +131,28 @@ public:
         if (waitResult == WAIT_TIMEOUT) {
             TerminateProcess(process.hProcess, 1);
             WaitForSingleObject(process.hProcess, INFINITE);
-            result.errorMessage = "Proses OCR melewati batas waktu 60 detik.";
+            result.errorMessage = "OCR process timed out after 60 seconds.";
         } else if (waitResult != WAIT_OBJECT_0) {
             TerminateProcess(process.hProcess, 1);
             WaitForSingleObject(process.hProcess, INFINITE);
-            result.errorMessage = "Gagal menunggu proses OCR selesai.";
+            result.errorMessage = "Failed while waiting for OCR process.";
         } else {
             DWORD exitCode = 1;
             if (!GetExitCodeProcess(process.hProcess, &exitCode)) {
-                result.errorMessage = "Tidak dapat membaca status proses OCR.";
+                result.errorMessage = "Unable to read OCR process status.";
             } else if (exitCode != 0) {
-                result.errorMessage = "Tesseract gagal memproses gambar (kode keluar " +
-                                      std::to_string(exitCode) + "). Periksa data bahasa OCR.";
+                result.errorMessage = "Tesseract failed to process image (exit code " +
+                                      std::to_string(exitCode) + "). Check OCR language data.";
             } else {
                 std::ifstream input(outputText, std::ios::binary);
                 if (!input) {
-                    result.errorMessage = "Tesseract tidak menghasilkan file teks.";
+                    result.errorMessage = "Tesseract did not produce a text file.";
                 } else {
                     std::ostringstream text;
                     text << input.rdbuf();
                     result.text = text.str();
                     if (result.text.empty()) {
-                        result.errorMessage = "Tidak ada teks yang berhasil dikenali dari gambar.";
+                        result.errorMessage = "No text was recognized from the image.";
                     } else {
                         result.success = true;
                     }

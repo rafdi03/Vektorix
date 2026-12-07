@@ -21,11 +21,11 @@ public:
     static std::vector<FunctionTableRow> generate(
         const std::shared_ptr<ASTNode>& function, double start, double step, int rowCount,
         Solver& solver, bool degreeMode = false) {
-        if (!function) throw std::invalid_argument("Fungsi tabel belum diisi");
+        if (!function) throw std::invalid_argument("Table function is empty");
         if (!std::isfinite(start) || !std::isfinite(step))
-            throw std::invalid_argument("Nilai awal dan langkah harus berupa angka terbatas");
+            throw std::invalid_argument("Start value and step must be finite numbers");
         if (rowCount < 1 || rowCount > 1000)
-            throw std::invalid_argument("Jumlah baris harus antara 1 dan 1000");
+            throw std::invalid_argument("Row count must be between 1 and 1000");
 
         std::vector<FunctionTableRow> rows;
         rows.reserve(static_cast<size_t>(rowCount));
@@ -33,7 +33,7 @@ public:
             FunctionTableRow row;
             row.x = start + static_cast<double>(i) * step;
             if (!std::isfinite(row.x)) {
-                row.errorMessage = "Nilai x di luar rentang";
+                row.errorMessage = "x value out of range";
                 rows.push_back(std::move(row));
                 continue;
             }

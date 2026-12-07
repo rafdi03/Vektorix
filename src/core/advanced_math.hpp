@@ -39,7 +39,7 @@ public:
     static bool invertMatrix3x3(const Eigen::Matrix3d& A, Eigen::Matrix3d& outInv, std::string& err) {
         double det = A.determinant();
         if (std::abs(det) < 1e-12) {
-            err = "Matriks singular (determinan = 0), tidak memiliki invers";
+            err = "Singular matrix (determinant = 0), no inverse exists";
             return false;
         }
         outInv = A.inverse();
@@ -57,7 +57,7 @@ public:
     // Menyelesaikan sistem persamaan linear Ax = B
     static bool solveLinearSystem3x3(const Eigen::Matrix3d& A, const Eigen::Vector3d& B, Eigen::Vector3d& outX, std::string& err) {
         if (std::abs(A.determinant()) < 1e-12) {
-            err = "Matriks singular (determinan = 0), tidak memiliki solusi unik";
+            err = "Singular matrix (determinant = 0), no unique solution exists";
             return false;
         }
         outX = A.colPivHouseholderQr().solve(B);
@@ -90,11 +90,11 @@ public:
 class SequenceEngine {
 public:
     static double factorial(int value) {
-        if (value < 0) throw std::invalid_argument("Faktorial membutuhkan bilangan tidak negatif");
-        if (value > 170) throw std::out_of_range("Faktorial melebihi rentang bilangan real");
+        if (value < 0) throw std::invalid_argument("Factorial requires a non-negative integer");
+        if (value > 170) throw std::out_of_range("Factorial exceeds real number range");
         double result = 1.0;
         for (int i = 2; i <= value; ++i) result *= static_cast<double>(i);
-        if (!std::isfinite(result)) throw std::out_of_range("Hasil faktorial di luar rentang");
+        if (!std::isfinite(result)) throw std::out_of_range("Factorial result out of range");
         return result;
     }
 
@@ -104,8 +104,8 @@ public:
                                 int end,
                                 Solver& solver,
                                 bool degreeMode = false) {
-        if (!expression) throw std::invalid_argument("Ekspresi deret kosong");
-        if (start > end) throw std::invalid_argument("Batas awal sigma harus lebih kecil");
+        if (!expression) throw std::invalid_argument("Series expression is empty");
+        if (start > end) throw std::invalid_argument("Sigma start bound must be <= end bound");
         validateTermCount(start, end);
         double result = 0.0;
         for (long long i = start; i <= end; ++i) {
@@ -113,7 +113,7 @@ public:
             if (!value.success) throw std::runtime_error(value.errorMessage);
             result += value.finalValue;
             if (!std::isfinite(result))
-                throw std::runtime_error("Hasil sigma di luar rentang bilangan real");
+                throw std::runtime_error("Sigma sum out of real number range");
         }
         return result;
     }
@@ -124,8 +124,8 @@ public:
                                   int end,
                                   Solver& solver,
                                   bool degreeMode = false) {
-        if (!expression) throw std::invalid_argument("Ekspresi perkalian kosong");
-        if (start > end) throw std::invalid_argument("Batas awal produk harus lebih kecil");
+        if (!expression) throw std::invalid_argument("Product expression is empty");
+        if (start > end) throw std::invalid_argument("Product start bound must be <= end bound");
         validateTermCount(start, end);
         double result = 1.0;
         for (long long i = start; i <= end; ++i) {
@@ -133,7 +133,7 @@ public:
             if (!value.success) throw std::runtime_error(value.errorMessage);
             result *= value.finalValue;
             if (!std::isfinite(result))
-                throw std::runtime_error("Hasil produk di luar rentang bilangan real");
+                throw std::runtime_error("Product result out of real number range");
         }
         return result;
     }
@@ -143,7 +143,7 @@ private:
         constexpr long long maxTerms = 1000000;
         const long long termCount = static_cast<long long>(end) - start + 1;
         if (termCount > maxTerms)
-            throw std::invalid_argument("Rentang deret melebihi batas 1000000 suku.");
+            throw std::invalid_argument("Series range exceeds 1,000,000 terms.");
     }
 };
 
@@ -161,10 +161,10 @@ public:
                                     Solver& solver,
                                     bool degreeMode = false,
                                     double tolerance = 1e-10) {
-        if (!expression) return {false, 0.0, "Ekspresi akar kosong"};
+        if (!expression) return {false, 0.0, "Root expression is empty"};
         if (!std::isfinite(lower) || !std::isfinite(upper) || lower >= upper)
-            return {false, 0.0, "Batas pencarian akar tidak valid"};
-        if (!(tolerance > 0.0)) return {false, 0.0, "Toleransi tidak valid"};
+            return {false, 0.0, "Invalid root search bounds"};
+        if (!(tolerance > 0.0)) return {false, 0.0, "Invalid tolerance"};
 
         auto evaluateAt = [&](double x) {
             auto result = solver.evaluate(expression, degreeMode, {{"x", x}});
@@ -176,11 +176,11 @@ public:
             double fa = evaluateAt(lower);
             double fb = evaluateAt(upper);
             if (!std::isfinite(fa) || !std::isfinite(fb))
-                return {false, 0.0, "Nilai fungsi di luar rentang"};
+                return {false, 0.0, "Function value out of range"};
             if (fa == 0.0) return {true, lower, {}};
             if (fb == 0.0) return {true, upper, {}};
             if (std::signbit(fa) == std::signbit(fb))
-                return {false, 0.0, "Akar tidak dijamin berada di antara kedua batas"};
+                return {false, 0.0, "Root is not guaranteed between the two bounds"};
 
             double a = lower;
             double b = upper;
@@ -188,7 +188,7 @@ public:
                 double midpoint = a + (b - a) * 0.5;
                 double fm = evaluateAt(midpoint);
                 if (!std::isfinite(fm))
-                    return {false, 0.0, "Nilai fungsi di luar rentang"};
+                    return {false, 0.0, "Function value out of range"};
                 if (std::abs(fm) <= tolerance || std::abs(b - a) * 0.5 <= tolerance)
                     return {true, midpoint, {}};
                 if (std::signbit(fa) == std::signbit(fm)) {

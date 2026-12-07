@@ -21,15 +21,15 @@ public:
         SolveResult result;
         try {
             if (!std::isfinite(x0) || tolerance <= 0.0 || !std::isfinite(tolerance))
-                throw std::runtime_error("Titik limit atau toleransi tidak valid.");
+                throw std::runtime_error("Invalid limit point or tolerance.");
             const auto ast = Parser::parse(expression);
             const double scale = std::max(1.0, std::abs(x0));
             const double left = sideLimit(ast, x0, scale, -1.0, solver, tolerance);
             const double right = sideLimit(ast, x0, scale, 1.0, solver, tolerance);
             if (std::abs(left - right) > tolerance * std::max(1.0, std::max(std::abs(left), std::abs(right))))
-                throw std::runtime_error("Limit kiri dan kanan berbeda; limit dua sisi tidak ada.");
+                throw std::runtime_error("Left and right limits differ; two-sided limit does not exist.");
             result.finalValue = (left + right) * 0.5;
-            result.steps.push_back("Estimasi limit numerik dari sisi kiri dan kanan.");
+            result.steps.push_back("Numerical limit estimation from left and right sides.");
             result.steps.push_back("lim = " + format(result.finalValue));
             result.success = true;
         } catch (const std::exception& error) {
@@ -50,7 +50,7 @@ private:
             const double coarse = evaluateAt(ast, x0 + direction * h, solver);
             const double fine = evaluateAt(ast, x0 + direction * h * 0.5, solver);
             candidate = fine + (fine - coarse) / 3.0;
-            if (!std::isfinite(candidate)) throw std::runtime_error("Estimasi limit tidak berhingga.");
+            if (!std::isfinite(candidate)) throw std::runtime_error("Limit estimate is infinite.");
             if (std::isfinite(previous) &&
                 std::abs(candidate - previous) <= tolerance * std::max(1.0, std::abs(candidate))) {
                 if (++stable >= 2) return candidate;
@@ -59,7 +59,7 @@ private:
             }
             previous = candidate;
         }
-        if (stable == 0) throw std::runtime_error("Limit tidak konvergen pada toleransi yang diminta.");
+        if (stable == 0) throw std::runtime_error("Limit did not converge within requested tolerance.");
         return candidate;
     }
 
@@ -84,13 +84,13 @@ public:
         SolveResult result;
         try {
             if (!expression || variable.empty() || maxTerms <= 0 || tolerance <= 0.0)
-                throw std::runtime_error("Parameter deret tak hingga tidak valid.");
+                throw std::runtime_error("Invalid infinite series parameters.");
             double total = 0.0;
             double compensation = 0.0;
             int smallTermCount = 0;
             for (int index = 0; index < maxTerms; ++index) {
                 if (start > std::numeric_limits<int>::max() - index)
-                    throw std::runtime_error("Indeks deret melampaui batas integer.");
+                    throw std::runtime_error("Series index exceeds integer limit.");
                 const double termIndex = static_cast<double>(start + index);
                 const SolveResult term = solver.evaluate(expression, false, {{variable, termIndex}});
                 if (!term.success) throw std::runtime_error(term.errorMessage);
@@ -98,14 +98,14 @@ public:
                 const double next = total + adjusted;
                 compensation = (next - total) - adjusted;
                 total = next;
-                if (!std::isfinite(total)) throw std::runtime_error("Series sum melampaui rentang.");
+                if (!std::isfinite(total)) throw std::runtime_error("Series sum out of range.");
 
                 if (index >= 3 && std::abs(term.finalValue) <= tolerance * std::max(1.0, std::abs(total))) {
                     if (++smallTermCount >= 4) {
                         result.finalValue = total;
-                        result.steps.push_back("Series sum dihitung sampai suku ke-" +
+                        result.steps.push_back("Series sum computed up to term " +
                                                std::to_string(start + index) + ".");
-                        result.steps.push_back("Hasil ≈ " + format(total));
+                        result.steps.push_back("Result ≈ " + format(total));
                         result.success = true;
                         return result;
                     }
@@ -113,7 +113,7 @@ public:
                     smallTermCount = 0;
                 }
             }
-            throw std::runtime_error("Deret belum konvergen dalam batas jumlah suku.");
+            throw std::runtime_error("Series did not converge within maximum term limit.");
         } catch (const std::exception& error) {
             result.success = false;
             result.errorMessage = error.what();
@@ -136,7 +136,7 @@ public:
         SolveResult result;
         try {
             if (!std::isfinite(lower) || !std::isfinite(tolerance) || tolerance <= 0.0)
-                throw std::runtime_error("Batas atau toleransi integral tidak valid.");
+                throw std::runtime_error("Invalid integral bounds or tolerance.");
             const auto ast = Parser::parse(expression);
             double total = 0.0;
             double left = lower;
@@ -149,14 +149,14 @@ public:
                 const double fine = simpson(ast, left, right, 256, solver);
                 const double tail = fine + (fine - coarse) / 15.0;
                 if (!std::isfinite(tail) || !std::isfinite(total + tail))
-                    throw std::runtime_error("Improper integral tidak menghasilkan nilai berhingga.");
+                    throw std::runtime_error("Improper integral did not produce a finite value.");
                 total += tail;
                 if (interval > 0 && std::abs(tail) <= tolerance * std::max(1.0, std::abs(total)) &&
                     std::abs(tail) <= previousTail) {
                     if (++smallTails >= 3) {
                         result.finalValue = total;
-                        result.steps.push_back("Improper integral dihitung dengan metode Simpson adaptif per interval.");
-                        result.steps.push_back("Nilai hampiran integral = " + format(total));
+                        result.steps.push_back("Improper integral computed with adaptive Simpson per interval.");
+                        result.steps.push_back("Approximate integral value = " + format(total));
                         result.success = true;
                         return result;
                     }
@@ -167,7 +167,7 @@ public:
                 left = right;
                 width *= 2.0;
             }
-            throw std::runtime_error("Ekor integral tidak cukup kecil untuk menyatakan konvergensi.");
+            throw std::runtime_error("Integral tail did not decay sufficiently to confirm convergence.");
         } catch (const std::exception& error) {
             result.success = false;
             result.errorMessage = error.what();
@@ -211,7 +211,7 @@ public:
                                           const std::string& variable = "x") {
         AntiderivativeResult result;
         try {
-            if (variable.empty()) throw std::runtime_error("Nama variabel integrasi kosong.");
+            if (variable.empty()) throw std::runtime_error("Integration variable name is empty.");
             const auto ast = Parser::parse(expression);
             result.expression = print(integrateNode(ast, variable));
             result.success = true;
@@ -344,16 +344,16 @@ private:
                     return ASTNode::makeFunc("ln", ASTNode::makeFunc("abs", variable(variableName)));
                 const double newExponent = exponent + 1.0;
                 if (newExponent == 0.0)
-                    throw std::runtime_error("Pangkat integran tidak dapat diintegralkan secara elementer.");
+                    throw std::runtime_error("Integrand power cannot be integrated elementarily.");
                 return binary("/", binary("^", variable(variableName), number(newExponent)),
                               number(newExponent));
             }
-            throw std::runtime_error("Bentuk hasil kali, pembagian, atau pangkat belum didukung integrator.");
+            throw std::runtime_error("Product, quotient, or power form not yet supported by symbolic integrator.");
         }
         if (node->type == NodeType::UNARY_FUNC) {
             double coefficient = 0.0, offset = 0.0;
             if (!linearForm(node->left, variableName, coefficient, offset))
-                throw std::runtime_error("Argument fungsi harus linear terhadap variabel integrasi.");
+                throw std::runtime_error("Function argument must be linear with respect to integration variable.");
             if (coefficient == 0.0)
                 return binary("*", node, variable(variableName));
             if (node->text == "exp")
@@ -370,9 +370,9 @@ private:
                     ASTNode::makeFunc("ln", ASTNode::makeFunc("abs", variable(variableName)))),
                     variable(variableName));
             }
-            throw std::runtime_error("Fungsi ini belum didukung integrator simbolik.");
+            throw std::runtime_error("This function is not yet supported by symbolic integrator.");
         }
-        throw std::runtime_error("Tipe ekspresi tidak didukung integrator simbolik.");
+        throw std::runtime_error("Expression type not supported by symbolic integrator.");
     }
 
     static bool polynomial(const std::shared_ptr<ASTNode>& nodeRaw, const std::string& variableName,
@@ -576,7 +576,7 @@ public:
                                  forcingExponent, initialY, initialDerivative};
         for (double value : values) {
             if (!std::isfinite(value)) {
-                result.errorMessage = "Koefisien ODE dan kondisi awal harus berhingga.";
+                result.errorMessage = "ODE coefficients and initial conditions must be finite.";
                 return result;
             }
         }

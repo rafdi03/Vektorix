@@ -30,7 +30,7 @@ public:
             result.value = parser.parseExpression();
             parser.skipSpaces();
             if (parser.position_ != expression.size())
-                throw std::runtime_error("Karakter kompleks tidak valid dekat posisi " +
+                throw std::runtime_error("Invalid complex character near position " +
                                          std::to_string(parser.position_ + 1));
             result.success = true;
         } catch (const std::exception& error) {
@@ -83,7 +83,7 @@ private:
                                          const std::string& variable,
                                          const std::complex<double>& value) {
         using C = std::complex<double>;
-        if (!node) throw std::runtime_error("Ekspresi kompleks terpotong.");
+        if (!node) throw std::runtime_error("Truncated complex expression.");
 
         switch (node->type) {
         case NodeType::NUMBER:
@@ -93,7 +93,7 @@ private:
             return walkNode(node->left, variable, value);
 
         case NodeType::PLACEHOLDER:
-            throw std::runtime_error("Ekspresi kompleks memiliki kotak kosong.");
+            throw std::runtime_error("Complex expression contains an empty placeholder.");
 
         case NodeType::VARIABLE: {
             const std::string name = lowerCopy(node->text);
@@ -114,7 +114,7 @@ private:
             if (name == "r") return C{8.314462618, 0.0};
             if (name == "na") return C{6.02214076e23, 0.0};
             if (name == "ans") return C{0.0, 0.0};
-            throw std::runtime_error("Variabel tidak dikenal: " + node->text);
+            throw std::runtime_error("Unknown variable: " + node->text);
         }
 
         case NodeType::UNARY_FUNC: {
@@ -146,21 +146,21 @@ private:
             if (fn == "fact") {
                 if (!std::isfinite(a.real()) || a.imag() != 0.0 ||
                     a.real() < 0.0 || std::floor(a.real()) != a.real())
-                    throw std::runtime_error("Faktorial kompleks hanya untuk bilangan bulat tak negatif.");
+                    throw std::runtime_error("Complex factorial requires a non-negative integer.");
                 if (a.real() > 170.0)
-                    throw std::runtime_error("Faktorial melebihi batas presisi (maks 170).");
+                    throw std::runtime_error("Factorial exceeds precision limit (max 170).");
                 double f = 1.0;
                 for (int n = 2; n <= static_cast<int>(a.real()); ++n) f *= n;
                 return C{f, 0.0};
             }
             if (fn == "floor" || fn == "ceil" || fn == "round") {
                 if (a.imag() != 0.0)
-                    throw std::runtime_error("Fungsi " + fn + " hanya untuk bilangan real.");
+                    throw std::runtime_error("Function " + fn + " is only defined for real numbers.");
                 if (fn == "floor") return C{std::floor(a.real()), 0.0};
                 if (fn == "ceil") return C{std::ceil(a.real()), 0.0};
                 return C{std::round(a.real()), 0.0};
             }
-            throw std::runtime_error("Fungsi kompleks tidak didukung: " + node->text);
+            throw std::runtime_error("Unsupported complex function: " + node->text);
         }
 
         case NodeType::NTH_ROOT: {
@@ -181,14 +181,14 @@ private:
             if (node->text == "^") return std::pow(l, r);
             if (node->text == "%") {
                 if (l.imag() != 0.0 || r.imag() != 0.0 || r.real() == 0.0)
-                    throw std::runtime_error("Modulo hanya untuk bilangan real tak nol.");
+                    throw std::runtime_error("Modulo is only defined for non-zero real numbers.");
                 return C{std::fmod(l.real(), r.real()), 0.0};
             }
-            throw std::runtime_error("Operator kompleks tidak didukung: " + node->text);
+            throw std::runtime_error("Unsupported complex operator: " + node->text);
         }
         }
 
-        throw std::runtime_error("Tipe ekspresi kompleks tidak dikenal.");
+        throw std::runtime_error("Unknown complex expression type.");
     }
 
     explicit ComplexExpressionEngine(const std::string& expression) : expression_(expression) {}
@@ -211,7 +211,7 @@ private:
                 value *= parseUnary();
             } else if (consume('/')) {
                 const auto divisor = parseUnary();
-                if (std::abs(divisor) == 0.0) throw std::runtime_error("Pembagian kompleks dengan nol.");
+                if (std::abs(divisor) == 0.0) throw std::runtime_error("Complex division by zero.");
                 value /= divisor;
             } else if (startsFactor()) {
                 value *= parseUnary();
@@ -236,11 +236,11 @@ private:
             if (exponent.imag() != 0.0 || !std::isfinite(exponent.real()) ||
                 std::floor(exponent.real()) != exponent.real() ||
                 std::abs(exponent.real()) > 10000.0)
-                throw std::runtime_error("Pangkat bilangan kompleks harus berupa integer hingga 10000.");
+                throw std::runtime_error("Complex exponent must be an integer up to 10000.");
             base = std::pow(base, static_cast<int>(exponent.real()));
         }
         if (!std::isfinite(base.real()) || !std::isfinite(base.imag()))
-            throw std::runtime_error("Hasil kompleks di luar rentang.");
+            throw std::runtime_error("Complex result out of range.");
         return base;
     }
 
@@ -249,7 +249,7 @@ private:
         if (consume('(')) {
             auto value = parseExpression();
             skipSpaces();
-            if (!consume(')')) throw std::runtime_error("Kurung tutup ')' hilang.");
+            if (!consume(')')) throw std::runtime_error("Missing closing parenthesis ')'.");
             return value;
         }
         if (position_ < expression_.size() &&
@@ -257,13 +257,13 @@ private:
             ++position_;
             return {0.0, 1.0};
         }
-        if (position_ >= expression_.size()) throw std::runtime_error("Ekspresi kompleks terpotong.");
+        if (position_ >= expression_.size()) throw std::runtime_error("Truncated complex expression.");
 
         char* end = nullptr;
         const char* begin = expression_.c_str() + position_;
         const double number = std::strtod(begin, &end);
         if (end == begin || !std::isfinite(number))
-            throw std::runtime_error("Angka kompleks tidak valid dekat posisi " +
+            throw std::runtime_error("Invalid complex number near position " +
                                      std::to_string(position_ + 1));
         position_ += static_cast<std::size_t>(end - begin);
         return {number, 0.0};

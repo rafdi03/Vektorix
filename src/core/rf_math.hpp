@@ -223,7 +223,7 @@ namespace Vektorix::RFCalc {
         res.formula = "NEXT ≈ -20log(s/h x tr/(2 x t_pd))";
         res.note = "s/h = " + fmtNumber(sH, 4) + "\\n"
                  + "tr/(2 x t_pd) = " + fmtNumber(ratio, 4) + "\\n"
-                 + "Semakin besar (less negatif) = crosstalk more parah.";
+                 + "Higher (less negative) = worse crosstalk.";
         res.success = true;
         return res;
     }

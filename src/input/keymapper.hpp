@@ -57,15 +57,15 @@ public:
 
     void initDefaults() {
         actions = {
-            {CalcAction::INSERT_SQRT,     "insert_sqrt",     "Sisipkan Akar (sqrt)",      "sqrt()", {ImGuiKey_R, false, true, false}},  // Alt+R
-            {CalcAction::INSERT_SIN,      "insert_sin",      "Sisipkan Sinus (sin)",      "sin()",  {ImGuiKey_S, false, true, false}},  // Alt+S
-            {CalcAction::INSERT_COS,      "insert_cos",      "Sisipkan Cosinus (cos)",    "cos()",  {ImGuiKey_C, false, true, false}},  // Alt+C
-            {CalcAction::INSERT_TAN,      "insert_tan",      "Sisipkan Tangen (tan)",     "tan()",  {ImGuiKey_T, false, true, false}},  // Alt+T
-            {CalcAction::INSERT_PI,       "insert_pi",       "Sisipkan Konstanta Pi",     "pi",     {ImGuiKey_P, false, true, false}},  // Alt+P
-            {CalcAction::INSERT_POWER,    "insert_pow",      "Sisipkan Pangkat (^)",      "^",      {ImGuiKey_6, false, true, false}},  // Alt+6
-            {CalcAction::EVALUATE_EXPR,   "evaluate",        "Hitung Ekspresi",           "",       {ImGuiKey_Enter, false, false, false}},
-            {CalcAction::CLEAR_INPUT,     "clear",           "Bersihkan Input",           "",       {ImGuiKey_Delete, true, false, false}}, // Ctrl+Del
-            {CalcAction::TOGGLE_KEYPAD,   "toggle_keypad",   "Tampilkan/Sembunyikan Keypad", "",    {ImGuiKey_K, true, false, false}}   // Ctrl+K
+            {CalcAction::INSERT_SQRT,     "insert_sqrt",     "Insert Square Root (sqrt)", "sqrt()", {ImGuiKey_R, false, true, false}},  // Alt+R
+            {CalcAction::INSERT_SIN,      "insert_sin",      "Insert Sine (sin)",         "sin()",  {ImGuiKey_S, false, true, false}},  // Alt+S
+            {CalcAction::INSERT_COS,      "insert_cos",      "Insert Cosine (cos)",       "cos()",  {ImGuiKey_C, false, true, false}},  // Alt+C
+            {CalcAction::INSERT_TAN,      "insert_tan",      "Insert Tangent (tan)",      "tan()",  {ImGuiKey_T, false, true, false}},  // Alt+T
+            {CalcAction::INSERT_PI,       "insert_pi",       "Insert Pi Constant",        "pi",     {ImGuiKey_P, false, true, false}},  // Alt+P
+            {CalcAction::INSERT_POWER,    "insert_pow",      "Insert Power (^)",          "^",      {ImGuiKey_6, false, true, false}},  // Alt+6
+            {CalcAction::EVALUATE_EXPR,   "evaluate",        "Evaluate Expression",       "",       {ImGuiKey_Enter, false, false, false}},
+            {CalcAction::CLEAR_INPUT,     "clear",           "Clear Input",               "",       {ImGuiKey_Delete, true, false, false}}, // Ctrl+Del
+            {CalcAction::TOGGLE_KEYPAD,   "toggle_keypad",   "Toggle Keypad",             "",       {ImGuiKey_B, true, false, false}}   // Ctrl+B
         };
     }
 

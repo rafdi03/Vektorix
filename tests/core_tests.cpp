@@ -110,13 +110,13 @@ int main() {
 
     auto invalidOcrLanguage = Vektorix::TesseractEngine::recognize({}, "eng;invalid");
     check(!invalidOcrLanguage.success &&
-          invalidOcrLanguage.errorMessage.find("tidak valid") != std::string::npos,
+          invalidOcrLanguage.errorMessage.find("Invalid") != std::string::npos,
           "OCR rejects invalid language identifiers");
     try {
         if (Vektorix::TesseractEngine::executablePath().empty()) {
             const auto unavailableOcr = Vektorix::TesseractEngine::recognize(L"missing-image.png");
             check(!unavailableOcr.success &&
-                  unavailableOcr.errorMessage.find("Tesseract tidak ditemukan") != std::string::npos,
+                  unavailableOcr.errorMessage.find("Tesseract not found") != std::string::npos,
                   "OCR reports a missing local Tesseract installation");
         }
     } catch (const std::exception& error) {
@@ -582,7 +582,7 @@ int main() {
               "registry: 40+ calculators after phase 5");
         bool adcBitsIsInteger = false;
         for (const auto& spec : calculatorSpecs()) {
-            if (std::string(spec.name) == "ADC Resolusi (LSB)")
+            if (std::string(spec.name) == "ADC Resolution (LSB)")
                 adcBitsIsInteger = spec.integerInputs[1];
         }
         check(adcBitsIsInteger, "registry: ADC bits marked as integer input");

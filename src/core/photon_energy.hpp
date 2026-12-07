@@ -12,7 +12,7 @@ public:
         SolveResult result;
         if (!std::isfinite(wavelengthNanometers) || wavelengthNanometers <= 0.0) {
             result.success = false;
-            result.errorMessage = "Panjang gelombang harus positif dan berhingga.";
+            result.errorMessage = "Wavelength must be positive and finite.";
             return result;
         }
         constexpr double planck = 6.62607015e-34;
@@ -23,12 +23,12 @@ public:
                             (wavelengthMeters * elementaryCharge);
         if (!std::isfinite(result.finalValue)) {
             result.success = false;
-            result.errorMessage = "Energi foton di luar rentang bilangan real.";
+            result.errorMessage = "Photon energy out of real number range.";
             return result;
         }
         result.success = true;
         result.steps.push_back("E = h c / lambda");
-        result.steps.push_back("Energi foton = " + std::to_string(result.finalValue) + " eV");
+        result.steps.push_back("Photon energy = " + std::to_string(result.finalValue) + " eV");
         return result;
     }
 };

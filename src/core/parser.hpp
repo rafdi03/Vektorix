@@ -12,11 +12,11 @@ namespace Vektorix {
 class Parser {
 public:
     static std::shared_ptr<ASTNode> parse(const std::string& expr) {
-        if (expr.empty()) throw std::runtime_error("Ekspresi kosong");
+        if (expr.empty()) throw std::runtime_error("Empty expression");
         std::vector<std::string> tokens = tokenize(expr);
         size_t pos = 0;
         auto ast = parseExpression(tokens, pos);
-        if (pos != tokens.size()) throw std::runtime_error("Ekspresi tidak valid dekat: " + tokens[pos]);
+        if (pos != tokens.size()) throw std::runtime_error("Invalid expression near: " + tokens[pos]);
         return ast;
     }
 
@@ -49,7 +49,7 @@ private:
                 while (i < expr.size() && std::isxdigit(static_cast<unsigned char>(expr[i]))) {
                     hexStr += expr[i++];
                 }
-                if (hexStr.empty()) throw std::runtime_error("Format Hexadecimal 0x tidak valid");
+                if (hexStr.empty()) throw std::runtime_error("Invalid hexadecimal 0x format");
                 uint64_t val = std::stoull(hexStr, nullptr, 16);
                 tokens.push_back(std::to_string(static_cast<double>(val)));
                 continue;
@@ -60,7 +60,7 @@ private:
                 while (i < expr.size() && (expr[i] == '0' || expr[i] == '1')) {
                     binStr += expr[i++];
                 }
-                if (binStr.empty()) throw std::runtime_error("Format Binary 0b tidak valid");
+                if (binStr.empty()) throw std::runtime_error("Invalid binary 0b format");
                 uint64_t val = std::stoull(binStr, nullptr, 2);
                 tokens.push_back(std::to_string(static_cast<double>(val)));
                 continue;
@@ -71,7 +71,7 @@ private:
                 while (i < expr.size() && expr[i] >= '0' && expr[i] <= '7') {
                     octalStr += expr[i++];
                 }
-                if (octalStr.empty()) throw std::runtime_error("Format Oktal 0o tidak valid");
+                if (octalStr.empty()) throw std::runtime_error("Invalid octal 0o format");
                 uint64_t val = std::stoull(octalStr, nullptr, 8);
                 tokens.push_back(std::to_string(static_cast<double>(val)));
                 continue;
@@ -91,14 +91,14 @@ private:
                         break;
                     }
                 }
-                if (num.empty()) throw std::runtime_error("Angka tidak valid");
+                if (num.empty()) throw std::runtime_error("Invalid number");
                 try {
                     size_t consumed = 0;
                     double value = std::stod(num, &consumed);
                     if (consumed != num.size() || !std::isfinite(value))
-                        throw std::runtime_error("Angka tidak valid");
+                        throw std::runtime_error("Invalid number");
                 } catch (const std::exception&) {
-                    throw std::runtime_error("Angka tidak valid: " + num);
+                    throw std::runtime_error("Invalid number: " + num);
                 }
                 tokens.push_back(num);
             } else if (std::isalpha(expr[i]) || expr[i] == '_') {
@@ -173,7 +173,7 @@ private:
     }
 
     static std::shared_ptr<ASTNode> parseFactor(const std::vector<std::string>& tokens, size_t& pos) {
-        if (isTokenEnd(tokens, pos)) throw std::runtime_error("Ekspresi terpotong");
+        if (isTokenEnd(tokens, pos)) throw std::runtime_error("Truncated expression");
         const std::string& token = tokens[pos];
 
         if (token == "?") {
@@ -194,7 +194,7 @@ private:
             }
             auto node = parseExpression(tokens, pos);
             if (pos >= tokens.size() || tokens[pos] != ")")
-                throw std::runtime_error("Kurung tutup ')' hilang");
+                throw std::runtime_error("Missing closing parenthesis ')'");
             pos++;
             return ASTNode::makeParentheses(node);
         }
@@ -202,7 +202,7 @@ private:
         if (isFunction(token)) {
             std::string fn = tokens[pos++];
             if (pos >= tokens.size() || tokens[pos] != "(")
-                throw std::runtime_error("Fungsi " + fn + " membutuhkan '('");
+                throw std::runtime_error("Function " + fn + " requires '('");
             pos++;
             if (fn == "root") {
                 std::shared_ptr<ASTNode> degree;
@@ -212,7 +212,7 @@ private:
                     degree = parseExpression(tokens, pos);
                 }
                 if (pos >= tokens.size() || tokens[pos] != ",")
-                    throw std::runtime_error("root membutuhkan derajat dan radikan, dipisahkan ','");
+                    throw std::runtime_error("root requires degree and radicand separated by ','");
                 pos++;
                 std::shared_ptr<ASTNode> radicand;
                 if (pos < tokens.size() && tokens[pos] == ")") {
@@ -221,13 +221,13 @@ private:
                     radicand = parseExpression(tokens, pos);
                 }
                 if (pos >= tokens.size() || tokens[pos] != ")")
-                    throw std::runtime_error("Kurung tutup ')' untuk root hilang");
+                    throw std::runtime_error("Missing closing parenthesis ')' for root");
                 pos++;
                 return ASTNode::makeNthRoot(degree, radicand);
             }
             auto arg = parseExpression(tokens, pos);
             if (pos >= tokens.size() || tokens[pos] != ")")
-                throw std::runtime_error("Kurung tutup ')' untuk " + fn + " hilang");
+                throw std::runtime_error("Missing closing parenthesis ')' for " + fn);
             pos++;
             return ASTNode::makeFunc(fn, arg);
         }
@@ -237,7 +237,7 @@ private:
             return ASTNode::makeVar(token);
         }
 
-        throw std::runtime_error("Karakter tidak dikenal: " + token);
+        throw std::runtime_error("Unknown character: " + token);
     }
 
     static std::shared_ptr<ASTNode> parsePostfix(const std::vector<std::string>& tokens, size_t& pos) {

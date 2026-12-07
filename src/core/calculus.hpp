@@ -33,11 +33,11 @@ public:
             double deriv = (-f_p2 + 8.0 * f_p1 - 8.0 * f_m1 + f_m2) / (12.0 * h);
             if (std::abs(deriv) < 1e-11) deriv = 0.0;
 
-            res.steps.push_back("Fungsi target: f(x) = " + funcExpr);
-            res.steps.push_back("Titik evaluasi turunan: x = " + std::to_string(x0));
-            res.steps.push_back("Metode: Central Difference 5-Titik (h = 1e-5)");
+            res.steps.push_back("Target function: f(x) = " + funcExpr);
+            res.steps.push_back("Evaluation point: x = " + std::to_string(x0));
+            res.steps.push_back("Method: 5-Point Central Difference (h = 1e-5)");
             res.steps.push_back("f(x - h) = " + std::to_string(f_m1) + " | f(x + h) = " + std::to_string(f_p1));
-            res.steps.push_back("Gradien garis singgung dy/dx = " + std::to_string(deriv));
+            res.steps.push_back("Tangent slope dy/dx = " + std::to_string(deriv));
             res.finalValue = deriv;
             res.success = true;
         } catch (const std::exception& e) {
@@ -64,10 +64,10 @@ public:
             double integral = (h / 3.0) * (fa + 4.0 * sumOdd + 2.0 * sumEven + fb);
             if (std::abs(integral) < 1e-11) integral = 0.0;
 
-            res.steps.push_back("Definite integral: int(" + funcExpr + ") dx dari a=" + std::to_string(a) + " ke b=" + std::to_string(b));
-            res.steps.push_back("Metode: Aturan Simpson Komposit (n = 1000 partisi, h = " + std::to_string(h) + ")");
-            res.steps.push_back("Nilai batas bawah f(a) = " + std::to_string(fa) + ", batas atas f(b) = " + std::to_string(fb));
-            res.steps.push_back("Akumulasi luas partisi = " + std::to_string(integral));
+            res.steps.push_back("Definite integral: int(" + funcExpr + ") dx from a = " + std::to_string(a) + " to b = " + std::to_string(b));
+            res.steps.push_back("Method: Composite Simpson's Rule (n = 1000 partitions, h = " + std::to_string(h) + ")");
+            res.steps.push_back("Lower bound f(a) = " + std::to_string(fa) + ", Upper bound f(b) = " + std::to_string(fb));
+            res.steps.push_back("Accumulated area = " + std::to_string(integral));
             res.finalValue = integral;
             res.success = true;
         } catch (const std::exception& e) {

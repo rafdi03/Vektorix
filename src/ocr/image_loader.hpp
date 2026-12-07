@@ -42,7 +42,7 @@ inline std::filesystem::path chooseImageFile() {
 
     if (!GetOpenFileNameW(&dialog)) {
         const DWORD error = CommDlgExtendedError();
-        if (error != 0) throw std::runtime_error("Dialog pemilihan gambar gagal.");
+        if (error != 0) throw std::runtime_error("Image selection dialog failed.");
         return {};
     }
     return std::filesystem::path(fileName);
@@ -52,7 +52,7 @@ inline RgbaImage loadRgbaImage(const std::filesystem::path& path) {
     const HRESULT initResult = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool shouldUninitialize = SUCCEEDED(initResult);
     if (FAILED(initResult) && initResult != RPC_E_CHANGED_MODE)
-        throw std::runtime_error("Inisialisasi Windows Imaging Component gagal.");
+        throw std::runtime_error("Windows Imaging Component initialization failed.");
 
     struct ComCleanup {
         bool uninitialize;
@@ -77,7 +77,7 @@ inline RgbaImage loadRgbaImage(const std::filesystem::path& path) {
     if (SUCCEEDED(hr)) hr = frame->GetSize(&width, &height);
     if (SUCCEEDED(hr) && (width == 0 || height == 0 ||
         static_cast<std::uint64_t>(width) * height > 80000000ULL)) {
-        throw std::runtime_error("Ukuran gambar tidak valid atau terlalu besar (maks 80 megapiksel).");
+        throw std::runtime_error("Invalid or oversized image (max 80 megapixels).");
     }
     IWICFormatConverter* converterRaw = nullptr;
     if (SUCCEEDED(hr)) hr = factory->CreateFormatConverter(&converterRaw);
@@ -96,7 +96,7 @@ inline RgbaImage loadRgbaImage(const std::filesystem::path& path) {
         hr = converter->CopyPixels(nullptr, width * 4,
                                    static_cast<UINT>(image.pixels.size()), image.pixels.data());
     }
-    if (FAILED(hr)) throw std::runtime_error("Gagal membaca atau mendekode file gambar.");
+    if (FAILED(hr)) throw std::runtime_error("Failed to read or decode image file.");
     return image;
 }
 

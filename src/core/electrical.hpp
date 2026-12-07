@@ -536,7 +536,7 @@ inline CalcResult currentLoop420(double rLoad) {
     if (rLoad <= 0.0) return makeError("R_load must be greater than 0");
     CalcResult res = makeResult(0.020 * rLoad, "V",
                                 "V = I_loop x R_load (0.004 - 0.020 A)");
-    res.note = "Rentang 4-20 mA = " + fmtNumber(0.004 * rLoad, 6) + " V .. " +
+    res.note = "4-20 mA range = " + fmtNumber(0.004 * rLoad, 6) + " V .. " +
                fmtNumber(0.020 * rLoad, 6) + " V";
     return res;
 }
@@ -568,7 +568,7 @@ inline CalcResult adcOversampling(double baseBits, double extraBits) {
     const double snrGain = 6.02 * extra;
     CalcResult res = makeResult(osr, "samples",
                                 "OSR = 4^w, SNR gain = 6.02 x w (dB)");
-    res.note = "Resolusi efektif: " + fmtNumber(base + extra, 6) +
+    res.note = "Effective resolution: " + fmtNumber(base + extra, 6) +
                "-bit. Peningkatan SNR: +" + fmtNumber(snrGain, 6) +
                " dB. Rata-ratakan " + fmtNumber(osr, 15) + " sampel";
     return res;
@@ -584,7 +584,7 @@ inline CalcResult sensorCalibration(double raw1, double act1, double raw2,
     CalcResult res = makeResult(m, "unit/ADC", "Y = m x X + b");
     res.showEngineering = false;
     res.note = "Offset (b) = " + fmtNumber(b, 10) +
-               " unit. Firmware: nilai = (" + fmtNumber(m, 10) +
+               " unit. Firmware: value = (" + fmtNumber(m, 10) +
                " x raw) + (" + fmtNumber(b, 10) + ")";
     return res;
 }
@@ -641,7 +641,7 @@ inline CalcResult microstripZ0(double hMm, double wMm, double tMm, double er) {
     const double wh = wMm / hMm;
     res.note = "W/H = " + fmtNumber(wh, 4) +
                (wh >= 0.1 && wh <= 2.0
-                    ? " (dalam rentang akurasi 0.1-2.0)"
+                    ? " (within 0.1-2.0 accuracy range)"
                     : " (outside accuracy range 0.1-2.0, result is approximate)");
     return res;
 }
@@ -677,7 +677,7 @@ inline CalcResult annularRing(double padDia, double drillDia, double fabTol) {
     CalcResult res = makeResult(actual, "mm",
                                 "Ring = (Pad - Drill) / 2 - Toleransi_Fab");
     res.note = actual < 0.05
-        ? "WARNING: ring efektif < 0.05 mm, risiko break-out tinggi!"
+        ? "WARNING: effective annular ring < 0.05 mm, high break-out risk!"
         : "Nominal ring = " + fmtNumber(nominal, 6) +
               " mm; safe for standard fabrication";
     return res;
@@ -761,7 +761,7 @@ inline CalcResult loadCellWeight(double vExc, double sensMvV, double capacityKg,
     const double load = (measuredMv / ratedMv) * capacityKg;
     CalcResult res = makeResult(load, "kg",
                                 "Berat = (V_meas / V_exc) x (1000 / Sens) x Kapasitas");
-    res.note = "Full-scale = " + fmtNumber(ratedMv, 8) + " mV untuk " +
+    res.note = "Full-scale = " + fmtNumber(ratedMv, 8) + " mV for " +
                fmtNumber(capacityKg, 6) + " kg; terukur " +
                fmtNumber(100.0 * measuredMv / ratedMv, 6) + " % FS";
     return res;
@@ -793,11 +793,11 @@ inline CalcResult currentLoopScaling(double iMeasMa, double rangeMin,
     const double value =
         (iMeasMa - 4.0) / 16.0 * (rangeMax - rangeMin) + rangeMin;
     CalcResult res = makeResult(value, "",
-                                "Nilai = (I - 4) / 16 x (Max - Min) + Min");
+                                "Value = (I - 4) / 16 x (Max - Min) + Min");
     res.showEngineering = false;
     res.note = (iMeasMa < 4.0 || iMeasMa > 20.0)
         ? "WARNING: current outside 4-20 mA range (under/over-range)"
-        : "Arus dalam rentang normal 4-20 mA";
+        : "Current within normal 4-20 mA range";
     return res;
 }
 
@@ -907,7 +907,7 @@ inline CalcResult pwmTimerConfig(double clkMhz, double prescaler,
                                 "ARR = (F_clk / (Prescaler x F_pwm)) - 1");
     res.showEngineering = false;
     res.note = "ARR = " + std::to_string(arr) + ", CCR = " +
-               std::to_string(ccr) + ", resolusi efektif = " +
+               std::to_string(ccr) + ", effective resolution = " +
                fmtNumber(std::log2(static_cast<double>(arr + 1)), 6) + " bit";
     return res;
 }
@@ -957,7 +957,7 @@ inline CalcResult converterEfficiency(double vin, double iin, double vout,
     CalcResult res = makeResult(eff, "%",
                                 "eta = (Vout x Iout) / (Vin x Iin) x 100");
     res.showEngineering = false;
-    res.note = "Daya hilang (loss) = " + fmtNumber(pIn - pOut, 6) +
+    res.note = "Power loss = " + fmtNumber(pIn - pOut, 6) +
                " W (switching + konduksi + core loss)";
     return res;
 }
@@ -1062,7 +1062,7 @@ inline CalcResult boostCapRmsLoss(double vin, double vout, double iout,
                                 "I_rms = I_out x sqrt(D/(1-D)), P_ESR = I_rms^2 x ESR");
     res.note = "I_rms = " + fmtNumber(iRms, 6) + " A. Duty = " +
                fmtNumber(duty * 100.0, 6) + "%.\n" +
-               "Boost butuh kapasitor Low-ESR dengan rating ripple current tinggi.";
+               "Boost requires a Low-ESR capacitor with a high ripple current rating.";
     return res;
 }
 
@@ -1364,7 +1364,7 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          [](const double* in, CircuitType, double) {
              return emaAlpha(in[0], in[1]); }},
 
-        {"Sensor & ADC", "ADC Resolusi (LSB)", 2,
+        {"Sensor & ADC", "ADC Resolution (LSB)", 2,
          {"V_ref (V)", "Jumlah bit (N)", "", ""},
          {3.3, 12.0, 0.0, 0.0}, false,
          [](const double* in, CircuitType, double) {
@@ -1427,8 +1427,8 @@ inline const std::vector<CalculatorSpec>& calculatorSpecs() {
          [](const double* in, CircuitType, double) {
              return adcOversampling(in[0], in[1]); },
          {true, true, false, false}},
-        {"Sensor & ADC", "Kalibrasi Sensor 2 Titik", 4,
-         {"Raw 1", "Nilai 1", "Raw 2", "Nilai 2"},
+        {"Sensor & ADC", "2-Point Sensor Calibration", 4,
+         {"Raw 1", "Value 1", "Raw 2", "Value 2"},
          {100.0, 0.0, 900.0, 100.0}, false,
          [](const double* in, CircuitType, double) {
              return sensorCalibration(in[0], in[1], in[2], in[3]); }},

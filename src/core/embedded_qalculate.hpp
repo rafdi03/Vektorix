@@ -403,7 +403,7 @@ namespace EmbeddedCalc {
         res.value = static_cast<double>(rawBits);
         res.unit = "Hex";
         res.formula = "IEEE-754 Float32 Raw Bits";
-        res.note = "Nilai float: " + ElectricalCalc::fmtNumber(value) + "\n" +
+        res.note = "Float value: " + ElectricalCalc::fmtNumber(value) + "\n" +
                    "Hex Raw: " + oss.str() + "\n" +
                    "Use this hex for debugging Modbus/CAN protocols.";
         res.showEngineering = false;

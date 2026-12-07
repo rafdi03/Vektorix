@@ -53,10 +53,10 @@ private:
 
     double evalNode(const std::shared_ptr<ASTNode>& node, std::vector<std::string>& steps, bool deg,
                     const std::unordered_map<std::string, double>& variables) {
-        if (!node) throw std::runtime_error("Ekspresi tidak lengkap");
+        if (!node) throw std::runtime_error("Incomplete expression");
 
         if (node->type == NodeType::PLACEHOLDER)
-            throw std::runtime_error("Isi nilai pada kotak template terlebih dahulu");
+            throw std::runtime_error("Please fill in the template placeholder (?) first");
 
         if (node->type == NodeType::NUMBER) {
             if (!std::isfinite(node->value)) throw std::runtime_error("Number out of range");
@@ -72,7 +72,7 @@ private:
             auto variable = variables.find(node->text);
             if (variable != variables.end()) {
                 if (!std::isfinite(variable->second))
-                    throw std::runtime_error("Nilai variabel tidak valid: " + node->text);
+                    throw std::runtime_error("Invalid variable value: " + node->text);
                 return variable->second;
             }
             // Try case-insensitive search (X == x, PI == pi, etc.)
@@ -82,21 +82,21 @@ private:
             auto varLower = variables.find(lowerText);
             if (varLower != variables.end()) {
                 if (!std::isfinite(varLower->second))
-                    throw std::runtime_error("Nilai variabel tidak valid: " + lowerText);
+                    throw std::runtime_error("Invalid variable value: " + lowerText);
                 return varLower->second;
             }
             auto it = constants.find(node->text);
             if (it != constants.end()) {
-                steps.push_back("Substitusi konstanta " + node->text + " = " + fmt(it->second));
+                steps.push_back("Substitute constant " + node->text + " = " + fmt(it->second));
                 return it->second;
             }
-            // Coba konstanta case-insensitive
+            // Try case-insensitive constant
             auto itLower = constants.find(lowerText);
             if (itLower != constants.end()) {
-                steps.push_back("Substitusi konstanta " + lowerText + " = " + fmt(itLower->second));
+                steps.push_back("Substitute constant " + lowerText + " = " + fmt(itLower->second));
                 return itLower->second;
             }
-            throw std::runtime_error("Variabel tidak dikenal: " + node->text);
+            throw std::runtime_error("Unknown variable: " + node->text);
         }
 
         if (node->type == NodeType::UNARY_FUNC) {
@@ -115,7 +115,7 @@ private:
             else if (node->text == "tanh") out = std::tanh(arg);
             else if (node->text == "asinh") out = std::asinh(arg);
             else if (node->text == "acosh") {
-                if (arg < 1.0) throw std::runtime_error("Domain acosh harus >= 1");
+                if (arg < 1.0) throw std::runtime_error("acosh domain must be >= 1");
                 out = std::acosh(arg);
             } else if (node->text == "atanh") {
                 if (std::abs(arg) >= 1.0) throw std::runtime_error("atanh domain must be between -1 and 1");
@@ -129,16 +129,16 @@ private:
             } else if (node->text == "exp") {
                 out = std::exp(arg);
             } else if (node->text == "ln") {
-                if (arg <= 0) throw std::runtime_error("Domain ln harus positif");
+                if (arg <= 0) throw std::runtime_error("ln domain must be positive");
                 out = std::log(arg);
             } else if (node->text == "log") {
-                if (arg <= 0) throw std::runtime_error("Domain log10 harus positif");
+                if (arg <= 0) throw std::runtime_error("log10 domain must be positive");
                 out = std::log10(arg);
             } else if (node->text == "abs") {
                 out = std::abs(arg);
             } else if (node->text == "fact") {
-                if (arg < 0.0 || std::floor(arg) != arg) throw std::runtime_error("Faktorial (fact) hanya untuk bilangan bulat tak negatif");
-                if (arg > 170.0) throw std::runtime_error("Faktorial melebihi batas presisi (maks 170)");
+                if (arg < 0.0 || std::floor(arg) != arg) throw std::runtime_error("Factorial (fact) requires a non-negative integer");
+                if (arg > 170.0) throw std::runtime_error("Factorial exceeds precision limit (max 170)");
                 double fVal = 1.0;
                 int n = (int)arg;
                 for (int i = 2; i <= n; ++i) fVal *= (double)i;
@@ -150,7 +150,7 @@ private:
             } else if (node->text == "round") {
                 out = std::round(arg);
             } else {
-                throw std::runtime_error("Fungsi tidak dikenal: " + node->text);
+                throw std::runtime_error("Unknown function: " + node->text);
             }
             if ((node->text == "asin" || node->text == "acos") && std::abs(arg) > 1.0)
                 throw std::runtime_error("Argument " + node->text + " must be between -1 and 1");
@@ -166,15 +166,15 @@ private:
             if (!std::isfinite(degree) || degree == 0.0)
                 throw std::runtime_error("Root degree must not be zero");
             if (std::floor(degree) != degree)
-                throw std::runtime_error("Derajat akar harus bilangan bulat");
+                throw std::runtime_error("Root degree must be an integer");
             if (radicand < 0.0 && std::fmod(std::abs(degree), 2.0) == 0.0)
-                throw std::runtime_error("Akar genap dari bilangan negatif tidak terdefinisi");
+                throw std::runtime_error("Even root of a negative number is undefined");
             double out = radicand < 0.0
                 ? -std::pow(-radicand, 1.0 / degree)
                 : std::pow(radicand, 1.0 / degree);
             if (!std::isfinite(out))
                 throw std::runtime_error("Root result out of real number range");
-            steps.push_back("Akar pangkat " + fmt(degree) + " dari " + fmt(radicand) + " = " + fmt(out));
+            steps.push_back("Root of degree " + fmt(degree) + " of " + fmt(radicand) + " = " + fmt(out));
             return out;
         }
 
@@ -187,23 +187,23 @@ private:
             else if (node->text == "-") out = l - r;
             else if (node->text == "*") out = l * r;
             else if (node->text == "/") {
-                if (r == 0.0) throw std::runtime_error("Pembagian dengan nol tidak terdefinisi");
+                if (r == 0.0) throw std::runtime_error("Division by zero is undefined");
                 out = l / r;
             } else if (node->text == "%") {
-                if (r == 0.0) throw std::runtime_error("Modulo dengan nol tidak terdefinisi");
+                if (r == 0.0) throw std::runtime_error("Modulo by zero is undefined");
                 out = std::fmod(l, r);
             } else if (node->text == "^") {
                 out = std::pow(l, r);
             } else {
-                throw std::runtime_error("Operator tidak dikenal: " + node->text);
+                throw std::runtime_error("Unknown operator: " + node->text);
             }
             if (!std::isfinite(out)) throw std::runtime_error("Operation result out of real range");
 
-            steps.push_back("Operasi: " + fmt(l) + " " + node->text + " " + fmt(r) + " = " + fmt(out));
+            steps.push_back("Operation: " + fmt(l) + " " + node->text + " " + fmt(r) + " = " + fmt(out));
             return out;
         }
 
-        throw std::runtime_error("Tipe ekspresi tidak dikenal");
+        throw std::runtime_error("Unknown expression type");
     }
 };
 

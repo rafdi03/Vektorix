@@ -89,8 +89,8 @@ public:
                     if (isInfinity(upper)) {
                         const double lower = evaluateScalar(arguments[2], solver, degreeMode);
                         result = ImproperIntegralEngine::integrateToInfinity(arguments[0], lower, solver);
-                        result.steps.insert(result.steps.begin(), "Improper integral ∫ dari " + 
-                            arguments[2] + " sampai ∞ dari " + arguments[0]);
+                        result.steps.insert(result.steps.begin(), "Improper integral ∫ from " + 
+                            arguments[2] + " to ∞ of " + arguments[0]);
                     } else {
                         const double lower = evaluateScalar(arguments[2], solver, degreeMode);
                         const double upperVal = evaluateScalar(upper, solver, degreeMode);
@@ -115,8 +115,8 @@ public:
                         if (isInfinity(arg2)) {
                             const double lower = evaluateScalar(arg1, solver, degreeMode);
                             result = ImproperIntegralEngine::integrateToInfinity(arguments[0], lower, solver);
-                            result.steps.insert(result.steps.begin(), "Improper integral ∫ dari " + 
-                                arg1 + " sampai ∞ dari " + arguments[0]);
+                            result.steps.insert(result.steps.begin(), "Improper integral ∫ from " + 
+                                arg1 + " to ∞ of " + arguments[0]);
                         } else {
                             const double lower = evaluateScalar(arg1, solver, degreeMode);
                             const double upperVal = evaluateScalar(arg2, solver, degreeMode);
@@ -142,12 +142,12 @@ public:
                         result.success = true;
                         result.isTextResult = true;
                         result.textValue = symbolic.expression + " + C";
-                        result.steps.push_back("Integral tak tentu: ∫ " + func + " d" + arg1);
-                        result.steps.push_back("Dekomposisi pecahan parsial dan integrasi analitik.");
+                        result.steps.push_back("Indefinite integral: ∫ " + func + " d" + arg1);
+                        result.steps.push_back("Partial fraction decomposition and analytic integration.");
                         result.steps.push_back("Antiderivative: " + symbolic.expression + " + C");
                     } else {
                         result = CalculusEngine::definiteIntegral(func, 0.0, 1.0, solver, degreeMode);
-                        result.steps.insert(result.steps.begin(), "Integral ∫ " + func + " d" + arg1 + " (rentang numerik [0, 1])");
+                        result.steps.insert(result.steps.begin(), "Integral ∫ " + func + " d" + arg1 + " (numeric range [0, 1])");
                     }
                 } else if (arguments.size() == 1) {
                     result = CalculusEngine::definiteIntegral(arguments[0], 0.0, 1.0, solver, degreeMode);
@@ -174,14 +174,14 @@ public:
                     // Deret tak hingga via InfiniteSeriesEngine
                     const auto ast = Parser::parse(func);
                     result = InfiniteSeriesEngine::sum(ast, var, start, solver);
-                    result.steps.insert(result.steps.begin(), "Deret tak hingga Σ " + func + " untuk " + var + " mulai dari " + startStr);
+                    result.steps.insert(result.steps.begin(), "Infinite series Σ " + func + " for " + var + " starting at " + startStr);
                 } else {
                     const int end = evaluateIntegerScalar(endStr, solver, degreeMode);
                     const auto ast = Parser::parse(func);
                     result.finalValue = SequenceEngine::evaluateSigma(
                         ast, var, start, end, solver, degreeMode);
-                    result.steps.push_back("Sigma Σ " + func + " untuk " + var + " = " + 
-                        std::to_string(start) + " sampai " + std::to_string(end));
+                    result.steps.push_back("Sigma Σ " + func + " for " + var + " = " + 
+                        std::to_string(start) + " to " + std::to_string(end));
                     result.steps.push_back("Result value = " + std::to_string(result.finalValue));
                     result.success = std::isfinite(result.finalValue);
                     if (!result.success) throw std::runtime_error("Sigma result out of real number range.");
@@ -195,8 +195,8 @@ public:
                     ? evaluateIntegerScalar(arguments[3], solver, degreeMode) : 5;
                 const auto ast = Parser::parse(arguments[0]);
                 result.finalValue = SequenceEngine::evaluateProduct(ast, var, start, end, solver, degreeMode);
-                result.steps.push_back("Product Π " + arguments[0] + " dari " + 
-                    std::to_string(start) + " ke " + std::to_string(end));
+                result.steps.push_back("Product Π " + arguments[0] + " from " + 
+                    std::to_string(start) + " to " + std::to_string(end));
                 result.success = true;
             } else if (name == "findroot" || name == "root_find" || name == "solve") {
                 // findroot(ekspresi, batas_bawah, batas_atas) — cari akar persamaan
@@ -208,9 +208,9 @@ public:
                 if (!rootResult.success) throw std::runtime_error(rootResult.errorMessage);
                 result.finalValue = rootResult.root;
                 result.success = true;
-                result.steps.push_back("Finding root " + arguments[0] + " = 0 pada [" + 
+                result.steps.push_back("Finding root of " + arguments[0] + " = 0 on [" + 
                     arguments[1] + ", " + arguments[2] + "]");
-                result.steps.push_back("Akar ditemukan: x = " + std::to_string(rootResult.root));
+                result.steps.push_back("Root found: x = " + std::to_string(rootResult.root));
             } else if (name == "ode2" || name == "ode") {
                 // ode2(a, b, f_coeff, f_exp, y0, dy0) — y'' + a*y' + b*y = f_coeff*exp(f_exp*x)
                 requireArity(name, arguments, 6, 6);
@@ -225,9 +225,9 @@ public:
                 result.success = true;
                 result.isTextResult = true;
                 result.textValue = "y(x) = " + odeResult.expression;
-                result.steps.push_back("Bentuk umum: y'' + " + std::to_string(a) + "y' + " + std::to_string(b) + "y = " + std::to_string(fc) + "*e^(" + std::to_string(fe) + "x)");
-                result.steps.push_back("Kondisi batas: y(0) = " + std::to_string(y0) + ", y'(0) = " + std::to_string(dy0));
-                result.steps.push_back("Solusi partikular + homogen: y(x) = " + odeResult.expression);
+                result.steps.push_back("General form: y'' + " + std::to_string(a) + "y' + " + std::to_string(b) + "y = " + std::to_string(fc) + "*e^(" + std::to_string(fe) + "x)");
+                result.steps.push_back("Boundary conditions: y(0) = " + std::to_string(y0) + ", y'(0) = " + std::to_string(dy0));
+                result.steps.push_back("Particular + homogeneous solution: y(x) = " + odeResult.expression);
             }
         } catch (const std::exception& error) {
             result.success = false;
@@ -319,7 +319,7 @@ private:
                 ++depth;
             } else if (expression[index] == ')') {
                 if (--depth < 0)
-                    throw std::runtime_error("Kurung kalkulus tidak berpasangan.");
+                    throw std::runtime_error("Unmatched calculus parentheses.");
                 if (depth == 0) {
                     arguments.push_back(trim(expression.substr(argumentStart, index - argumentStart)));
                     return arguments;
@@ -329,32 +329,32 @@ private:
                 argumentStart = index + 1;
             }
         }
-        throw std::runtime_error("Kurung kalkulus tidak berpasangan.");
+        throw std::runtime_error("Unmatched calculus parentheses.");
     }
 
     static void requireArity(const std::string& name, const std::vector<std::string>& arguments,
                              std::size_t minimum, std::size_t maximum) {
         if (arguments.size() < minimum || arguments.size() > maximum)
-            throw std::runtime_error("Format " + name + " tidak sesuai; periksa jumlah argumennya.");
+            throw std::runtime_error("Invalid " + name + " format; check the number of arguments.");
     }
 
     static void requireVariable(const std::vector<std::string>& arguments, int variableIndex) {
         if (variableIndex >= 0 && variableIndex < static_cast<int>(arguments.size())) {
             std::string var = trim(arguments[static_cast<std::size_t>(variableIndex)]);
             if (var != "x" && var != "X")
-                throw std::runtime_error("Untuk saat ini variabel kalkulus yang didukung adalah x.");
+                throw std::runtime_error("Currently supported calculus variable is x.");
         }
     }
 
     static double evaluateScalar(const std::string& expression, Solver& solver, bool degreeMode) {
         if (expression.empty() || expression == "?")
-            throw std::runtime_error("Nilai batas atau titik evaluasi belum diisi.");
-        // Jika nilai adalah "inf" kembalikan infinity
+            throw std::runtime_error("Bound or evaluation point is not filled in.");
+        // If value is "inf" return infinity
         if (isInfinity(expression)) return std::numeric_limits<double>::infinity();
         const SolveResult value = solver.evaluate(Parser::parse(expression), degreeMode);
         if (!value.success) throw std::runtime_error(value.errorMessage);
         if (!std::isfinite(value.finalValue))
-            throw std::runtime_error("Nilai batas atau titik evaluasi harus berhingga.");
+            throw std::runtime_error("Bound or evaluation point must be finite.");
         return value.finalValue;
     }
 
@@ -363,7 +363,7 @@ private:
         if (std::floor(value) != value ||
             value < static_cast<double>(std::numeric_limits<int>::lowest()) ||
             value > static_cast<double>(std::numeric_limits<int>::max()))
-            throw std::runtime_error("Batas deret harus bilangan bulat dalam rentang integer.");
+            throw std::runtime_error("Series bound must be an integer within int range.");
         return static_cast<int>(value);
     }
 
@@ -386,14 +386,14 @@ private:
                     if (++stable >= 2) {
                         result.finalValue = candidate;
                         result.success = true;
-                        result.steps.push_back("Estimasi limit ke +∞ secara numerik.");
+                        result.steps.push_back("Numerical limit estimation as x -> +∞.");
                         result.steps.push_back("lim = " + std::to_string(candidate));
                         return result;
                     }
                 } else { stable = 0; }
                 prev = candidate;
             }
-            throw std::runtime_error("Limit ke ∞ tidak konvergen.");
+            throw std::runtime_error("Limit as x -> ∞ did not converge.");
         } catch (const std::exception& e) {
             result.success = false;
             result.errorMessage = e.what();
