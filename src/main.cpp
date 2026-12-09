@@ -1256,8 +1256,16 @@ int main() {
                         IM_COL32(240, 245, 255, 255), slotCounter, activeSlotIdx, &mathSlots);
                 }
             } else if (liveAST) {
-                const float previewFont = std::clamp(zoomFontSizes[appliedZoomIndex] * 1.35f, 18.0f, 50.0f);
-                const ImVec2 previewSize = Vektorix::MathPrintRenderer::measureNode(liveAST, previewFont);
+                float previewFont = std::clamp(zoomFontSizes[appliedZoomIndex] * 1.35f, 18.0f, 50.0f);
+                const float previewAvailW = ImGui::GetContentRegionAvail().x;
+                ImVec2 previewSize = Vektorix::MathPrintRenderer::measureNode(liveAST, previewFont);
+                if (previewSize.y > previewHeight - 8.0f || previewSize.x > previewAvailW - 28.0f) {
+                    const float scaleY = (previewHeight - 8.0f) / std::max(1.0f, previewSize.y);
+                    const float scaleX = (previewAvailW - 28.0f) / std::max(1.0f, previewSize.x);
+                    const float fitScale = std::min(scaleX, scaleY);
+                    previewFont = std::clamp(previewFont * fitScale, 11.0f, previewFont);
+                    previewSize = Vektorix::MathPrintRenderer::measureNode(liveAST, previewFont);
+                }
                 const ImVec2 previewPos = ImGui::GetCursorScreenPos();
                 const ImVec2 drawOrigin(previewPos.x + 18.0f * uiScale,
                                        previewPos.y + std::max(4.0f, (previewHeight - previewSize.y) * 0.5f));

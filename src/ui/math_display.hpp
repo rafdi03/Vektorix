@@ -25,20 +25,57 @@ class MathPrintRenderer {
                                    0.0f, text.c_str()).x;
     }
 
-public:
-    static bool scientificParts(double value, std::string& mantissa, std::string& exponent) {
-        char buffer[64];
-        snprintf(buffer, sizeof(buffer), "%.10g", value);
-        const std::string formatted(buffer);
-        const std::size_t marker = formatted.find_first_of("eE");
-        if (marker == std::string::npos) return false;
-        mantissa = formatted.substr(0, marker);
-        exponent = std::to_string(std::stoi(formatted.substr(marker + 1)));
-        return true;
+    static bool hasFractionInMulChain(const std::shared_ptr<ASTNode>& node) {
+        if (!node) return false;
+        if (node->type == NodeType::BINARY_OP) {
+            if (node->text == "/") return true;
+            if (node->text == "*")
+                return hasFractionInMulChain(node->left) || hasFractionInMulChain(node->right);
+        }
+        return false;
     }
 
-    // Mengukur lebar & tinggi blok rumus secara rekursif agar pecahan & akar proporsional
-    static ImVec2 measureNode(const std::shared_ptr<ASTNode>& node, float fontSize) {
+    static std::shared_ptr<ASTNode> normalizeDisplayNode(const std::shared_ptr<ASTNode>& node) {
+        if (!node) return nullptr;
+        auto copy = std::make_shared<ASTNode>(*node);
+        copy->left = normalizeDisplayNode(node->left);
+        copy->right = normalizeDisplayNode(node->right);
+        if (copy->type == NodeType::BINARY_OP && copy->text == "/" &&
+            copy->left && copy->left->type == NodeType::BINARY_OP && copy->left->text == "*" &&
+            hasFractionInMulChain(copy->left->left)) {
+            return ASTNode::makeBinary("*", copy->left->left,
+                                       ASTNode::makeBinary("/", copy->left->right, copy->right));
+        }
+        return copy;
+    }
+
+    static void drawScaledParen(ImDrawList* dl, bool isLeft, float x, float topY,
+                                float height, float width, float fontSize, ImU32 col) {
+        if (height <= fontSize * 1.55f) {
+            dl->AddText(nullptr, fontSize, ImVec2(x, topY + (height - fontSize) * 0.5f),
+                        col, isLeft ? "(" : ")");
+            return;
+        }
+        const float y0 = topY + 2.0f;
+        const float y1 = topY + height - 2.0f;
+        const float h = std::max(1.0f, y1 - y0);
+        const float thick = std::clamp(fontSize * 0.08f, 1.4f, 2.4f);
+        if (isLeft) {
+            dl->AddBezierCubic(
+                ImVec2(x + width * 0.85f, y0),
+                ImVec2(x + width * 0.15f, y0 + h * 0.25f),
+                ImVec2(x + width * 0.15f, y0 + h * 0.75f),
+                ImVec2(x + width * 0.85f, y1), col, thick);
+        } else {
+            dl->AddBezierCubic(
+                ImVec2(x + width * 0.15f, y0),
+                ImVec2(x + width * 0.85f, y0 + h * 0.25f),
+                ImVec2(x + width * 0.85f, y0 + h * 0.75f),
+                ImVec2(x + width * 0.15f, y1), col, thick);
+        }
+    }
+
+    static ImVec2 measureNodeRaw(const std::shared_ptr<ASTNode>& node, float fontSize) {
         if (!node) return ImVec2(10, fontSize);
 
         if (node->type == NodeType::PLACEHOLDER) {
@@ -65,27 +102,29 @@ public:
             return ImVec2(textWidth(label, fontSize), fontSize * 1.25f);
         }
         if (node->type == NodeType::PARENTHESES) {
-            ImVec2 inner = measureNode(node->left, fontSize);
-            return ImVec2(inner.x + textWidth("()", fontSize), inner.y);
+            ImVec2 inner = measureNodeRaw(node->left, fontSize);
+            float parenW = std::max(textWidth("(", fontSize), fontSize * 0.42f);
+            return ImVec2(inner.x + parenW * 2.0f, inner.y);
         }
         if (node->type == NodeType::UNARY_FUNC) {
-            ImVec2 inner = measureNode(node->left, fontSize);
+            ImVec2 inner = measureNodeRaw(node->left, fontSize);
             if (node->text == "sqrt") {
                 return ImVec2(inner.x + fontSize * 0.95f, inner.y + 6.0f);
             }
-            float fnWidth = textWidth(node->text + "()", fontSize);
+            float parenW = std::max(textWidth("(", fontSize), fontSize * 0.42f);
+            float fnWidth = textWidth(node->text, fontSize) + parenW * 2.0f;
             return ImVec2(fnWidth + inner.x, inner.y);
         }
         if (node->type == NodeType::NTH_ROOT) {
-            ImVec2 degree = measureNode(node->left, fontSize * 0.60f);
-            ImVec2 radicand = measureNode(node->right, fontSize);
+            ImVec2 degree = measureNodeRaw(node->left, fontSize * 0.60f);
+            ImVec2 radicand = measureNodeRaw(node->right, fontSize);
             return ImVec2(degree.x + fontSize * 0.80f + radicand.x + 8.0f,
                           std::max(degree.y + radicand.y + 6.0f, radicand.y + 10.0f));
         }
 
         if (node->type == NodeType::BINARY_OP) {
-            ImVec2 lSize = measureNode(node->left, fontSize);
-            ImVec2 rSize = measureNode(node->right, fontSize);
+            ImVec2 lSize = measureNodeRaw(node->left, fontSize);
+            ImVec2 rSize = measureNodeRaw(node->right, fontSize);
 
             if (node->text == "-" && node->left &&
                 node->left->type == NodeType::NUMBER && node->left->value == 0.0) {
@@ -100,11 +139,11 @@ public:
             }
 
             if (node->text == "^") {
-                ImVec2 expSize = measureNode(node->right, fontSize * 0.72f);
+                ImVec2 expSize = measureNodeRaw(node->right, fontSize * 0.72f);
                 if (node->left->type == NodeType::UNARY_FUNC &&
                     (node->left->text == "sin" || node->left->text == "cos" ||
                      node->left->text == "tan")) {
-                    const ImVec2 argumentSize = measureNode(node->left->left, fontSize);
+                    const ImVec2 argumentSize = measureNodeRaw(node->left->left, fontSize);
                     const float functionWidth = textWidth(node->left->text, fontSize);
                     const float parenWidth = textWidth("(", fontSize);
                     return ImVec2(functionWidth + expSize.x + argumentSize.x +
@@ -121,17 +160,15 @@ public:
         return ImVec2(10, fontSize);
     }
 
-    // Merender AST menjadi bentuk visual Natural MathPrint (seperti Symbolab / Casio Natural Display)
-    // Sekaligus mendaftarkan bounding box placeholder kotak kosong agar interaktif bisa diklik
-    static void drawNode(ImDrawList* dl, const std::shared_ptr<ASTNode>& node, ImVec2 pos,
-                         float fontSize, ImU32 color,
-                         int& slotCounter, int activeSlotIndex = -1,
-                         std::vector<MathSlotRect>* outSlots = nullptr) {
+    static void drawNodeRaw(ImDrawList* dl, const std::shared_ptr<ASTNode>& node, ImVec2 pos,
+                            float fontSize, ImU32 color,
+                            int& slotCounter, int activeSlotIndex = -1,
+                            std::vector<MathSlotRect>* outSlots = nullptr) {
         if (!node) return;
 
         if (node->type == NodeType::PLACEHOLDER) {
             const int thisSlot = slotCounter++;
-            const ImVec2 size = measureNode(node, fontSize);
+            const ImVec2 size = measureNodeRaw(node, fontSize);
             const ImVec2 maxP(pos.x + size.x, pos.y + size.y);
 
             if (outSlots) {
@@ -140,8 +177,6 @@ public:
 
             bool isActive = (thisSlot == activeSlotIndex);
             
-            // Kotak slot abu-abu ala Symbolab:
-            // Background kotak
             ImU32 bgCol = isActive ? IM_COL32(35, 75, 105, 230) : IM_COL32(45, 52, 60, 200);
             ImU32 borderCol = isActive ? IM_COL32(70, 185, 255, 255) : IM_COL32(110, 125, 140, 255);
             float borderThick = isActive ? 2.0f : 1.2f;
@@ -154,7 +189,6 @@ public:
                             ImVec2(pos.x + 4.0f, pos.y + (size.y - fontSize * 0.90f) * 0.5f),
                             IM_COL32(230, 240, 255, 255), node->text.c_str());
             } else {
-                // Tanda kotak kosong kecil di tengah jika belum ada isi teks
                 float boxSize = std::min(size.x, size.y) * 0.40f;
                 ImVec2 center(pos.x + size.x * 0.5f, pos.y + size.y * 0.5f);
                 dl->AddRect(ImVec2(center.x - boxSize * 0.5f, center.y - boxSize * 0.5f),
@@ -190,17 +224,17 @@ public:
             return;
         }
         if (node->type == NodeType::PARENTHESES) {
-            ImVec2 innerSize = measureNode(node->left, fontSize);
-            float parenW = textWidth("(", fontSize);
-            dl->AddText(nullptr, fontSize, pos, IM_COL32(200, 200, 220, 255), "(");
-            drawNode(dl, node->left, ImVec2(pos.x + parenW, pos.y),
-                     fontSize, color, slotCounter, activeSlotIndex, outSlots);
-            dl->AddText(nullptr, fontSize, ImVec2(pos.x + parenW + innerSize.x, pos.y),
-                        IM_COL32(200, 200, 220, 255), ")");
+            ImVec2 innerSize = measureNodeRaw(node->left, fontSize);
+            float parenW = std::max(textWidth("(", fontSize), fontSize * 0.42f);
+            const ImU32 parenCol = IM_COL32(200, 200, 220, 255);
+            drawScaledParen(dl, true, pos.x, pos.y, innerSize.y, parenW, fontSize, parenCol);
+            drawNodeRaw(dl, node->left, ImVec2(pos.x + parenW, pos.y),
+                        fontSize, color, slotCounter, activeSlotIndex, outSlots);
+            drawScaledParen(dl, false, pos.x + parenW + innerSize.x, pos.y, innerSize.y, parenW, fontSize, parenCol);
             return;
         }
         if (node->type == NodeType::UNARY_FUNC) {
-            ImVec2 innerSize = measureNode(node->left, fontSize);
+            ImVec2 innerSize = measureNodeRaw(node->left, fontSize);
             if (node->text == "sqrt") {
                 float hookW = fontSize * 0.75f;
                 float topY = pos.y + 2.0f;
@@ -211,31 +245,33 @@ public:
                 dl->AddLine(ImVec2(pos.x + hookW * 0.45f, botY), ImVec2(pos.x + hookW, topY), color, 2.0f);
                 dl->AddLine(ImVec2(pos.x + hookW, topY), ImVec2(pos.x + hookW + innerSize.x + 4.0f, topY), color, 2.0f);
 
-                drawNode(dl, node->left, ImVec2(pos.x + hookW + 2.0f, pos.y + 4.0f),
-                         fontSize, color, slotCounter, activeSlotIndex, outSlots);
+                drawNodeRaw(dl, node->left, ImVec2(pos.x + hookW + 2.0f, pos.y + 4.0f),
+                            fontSize, color, slotCounter, activeSlotIndex, outSlots);
                 return;
             }
-            std::string prefix = node->text + "(";
-            dl->AddText(nullptr, fontSize, pos, IM_COL32(255, 215, 130, 255), prefix.c_str());
-            float pW = textWidth(prefix, fontSize);
-            drawNode(dl, node->left, ImVec2(pos.x + pW, pos.y),
-                     fontSize, color, slotCounter, activeSlotIndex, outSlots);
-            dl->AddText(nullptr, fontSize, ImVec2(pos.x + pW + innerSize.x, pos.y),
-                        IM_COL32(255, 215, 130, 255), ")");
+            const ImU32 fnCol = IM_COL32(255, 215, 130, 255);
+            float fnW = textWidth(node->text, fontSize);
+            float parenW = std::max(textWidth("(", fontSize), fontSize * 0.42f);
+            float fnY = pos.y + (innerSize.y - fontSize) * 0.5f;
+            dl->AddText(nullptr, fontSize, ImVec2(pos.x, fnY), fnCol, node->text.c_str());
+            drawScaledParen(dl, true, pos.x + fnW, pos.y, innerSize.y, parenW, fontSize, fnCol);
+            drawNodeRaw(dl, node->left, ImVec2(pos.x + fnW + parenW, pos.y),
+                        fontSize, color, slotCounter, activeSlotIndex, outSlots);
+            drawScaledParen(dl, false, pos.x + fnW + parenW + innerSize.x, pos.y, innerSize.y, parenW, fontSize, fnCol);
             return;
         }
         if (node->type == NodeType::NTH_ROOT) {
-            ImVec2 degreeSize = measureNode(node->left, fontSize * 0.60f);
-            ImVec2 innerSize = measureNode(node->right, fontSize);
+            ImVec2 degreeSize = measureNodeRaw(node->left, fontSize * 0.60f);
+            ImVec2 innerSize = measureNodeRaw(node->right, fontSize);
             float hookW = fontSize * 0.75f;
             float topY = pos.y + 2.0f;
             float botY = pos.y + degreeSize.y + innerSize.y + 4.0f;
             float midY = topY + (botY - topY) * 0.55f;
 
-            drawNode(dl, node->left,
-                     ImVec2(pos.x + degreeSize.x * 0.20f, pos.y),
-                     fontSize * 0.60f, IM_COL32(160, 255, 190, 255),
-                     slotCounter, activeSlotIndex, outSlots);
+            drawNodeRaw(dl, node->left,
+                        ImVec2(pos.x + degreeSize.x * 0.20f, pos.y),
+                        fontSize * 0.60f, IM_COL32(160, 255, 190, 255),
+                        slotCounter, activeSlotIndex, outSlots);
 
             float rootOffsetX = pos.x + degreeSize.x * 0.65f;
             dl->AddLine(ImVec2(rootOffsetX, midY),
@@ -244,23 +280,24 @@ public:
                         ImVec2(rootOffsetX + hookW, topY), color, 2.0f);
             dl->AddLine(ImVec2(rootOffsetX + hookW, topY),
                         ImVec2(rootOffsetX + hookW + innerSize.x + 4.0f, topY), color, 2.0f);
-            drawNode(dl, node->right,
-                     ImVec2(rootOffsetX + hookW + 2.0f, topY + 4.0f),
-                     fontSize, color, slotCounter, activeSlotIndex, outSlots);
+            drawNodeRaw(dl, node->right,
+                        ImVec2(rootOffsetX + hookW + 2.0f, topY + 4.0f),
+                        fontSize, color, slotCounter, activeSlotIndex, outSlots);
             return;
         }
         if (node->type == NodeType::BINARY_OP) {
-            ImVec2 lSize = measureNode(node->left, fontSize);
-            ImVec2 rSize = measureNode(node->right, fontSize);
+            ImVec2 lSize = measureNodeRaw(node->left, fontSize);
+            ImVec2 rSize = measureNodeRaw(node->right, fontSize);
 
             if (node->text == "-" && node->left &&
                 node->left->type == NodeType::NUMBER && node->left->value == 0.0) {
                 const float minusWidth = textWidth("−", fontSize);
                 const float maxHeight = std::max(fontSize * 1.25f, rSize.y);
+                const float minusY = pos.y + (maxHeight - fontSize) * 0.5f;
                 const float rightY = pos.y + (maxHeight - rSize.y) * 0.5f;
-                dl->AddText(nullptr, fontSize, ImVec2(pos.x, pos.y), color, "−");
-                drawNode(dl, node->right, ImVec2(pos.x + minusWidth, rightY),
-                         fontSize, color, slotCounter, activeSlotIndex, outSlots);
+                dl->AddText(nullptr, fontSize, ImVec2(pos.x, minusY), color, "−");
+                drawNodeRaw(dl, node->right, ImVec2(pos.x + minusWidth, rightY),
+                            fontSize, color, slotCounter, activeSlotIndex, outSlots);
                 return;
             }
 
@@ -268,31 +305,28 @@ public:
                 float totalW = std::max(lSize.x, rSize.x) + 14.0f;
                 float lineY = pos.y + lSize.y + 3.0f;
 
-                // Pembilang di atas tengah
                 float numX = pos.x + (totalW - lSize.x) * 0.5f;
-                drawNode(dl, node->left, ImVec2(numX, pos.y),
-                         fontSize, color, slotCounter, activeSlotIndex, outSlots);
+                drawNodeRaw(dl, node->left, ImVec2(numX, pos.y),
+                            fontSize, color, slotCounter, activeSlotIndex, outSlots);
 
-                // Garis pecahan horizontal
                 dl->AddLine(ImVec2(pos.x + 2.0f, lineY), ImVec2(pos.x + totalW - 2.0f, lineY), color, 1.8f);
 
-                // Penyebut di bawah tengah
                 float denX = pos.x + (totalW - rSize.x) * 0.5f;
-                drawNode(dl, node->right, ImVec2(denX, lineY + 4.0f),
-                         fontSize, color, slotCounter, activeSlotIndex, outSlots);
+                drawNodeRaw(dl, node->right, ImVec2(denX, lineY + 4.0f),
+                            fontSize, color, slotCounter, activeSlotIndex, outSlots);
                 return;
             }
 
             if (node->text == "^") {
                 float expFont = fontSize * 0.72f;
-                ImVec2 expSize = measureNode(node->right, expFont);
+                ImVec2 expSize = measureNodeRaw(node->right, expFont);
                 if (node->left->type == NodeType::UNARY_FUNC &&
                     (node->left->text == "sin" || node->left->text == "cos" ||
                      node->left->text == "tan")) {
                     const std::string& functionName = node->left->text;
                     const float functionWidth = textWidth(functionName, fontSize);
                     const float parenWidth = textWidth("(", fontSize);
-                    const ImVec2 argumentSize = measureNode(node->left->left, fontSize);
+                    const ImVec2 argumentSize = measureNodeRaw(node->left->left, fontSize);
                     const float baseY = pos.y + expSize.y * 0.45f;
                     const float argumentX = pos.x + functionWidth + expSize.x + parenWidth;
 
@@ -301,23 +335,23 @@ public:
                     dl->AddText(nullptr, fontSize,
                                 ImVec2(pos.x + functionWidth + expSize.x, baseY),
                                 IM_COL32(255, 215, 130, 255), "(");
-                    drawNode(dl, node->left->left, ImVec2(argumentX, baseY),
-                             fontSize, color, slotCounter, activeSlotIndex, outSlots);
+                    drawNodeRaw(dl, node->left->left, ImVec2(argumentX, baseY),
+                                fontSize, color, slotCounter, activeSlotIndex, outSlots);
                     dl->AddText(nullptr, fontSize,
                                 ImVec2(argumentX + argumentSize.x, baseY),
                                 IM_COL32(255, 215, 130, 255), ")");
-                    drawNode(dl, node->right, ImVec2(pos.x + functionWidth, pos.y),
-                             expFont, IM_COL32(160, 255, 190, 255),
-                             slotCounter, activeSlotIndex, outSlots);
+                    drawNodeRaw(dl, node->right, ImVec2(pos.x + functionWidth, pos.y),
+                                expFont, IM_COL32(160, 255, 190, 255),
+                                slotCounter, activeSlotIndex, outSlots);
                     return;
                 }
                 float baseOffsetY = expSize.y * 0.45f;
 
-                drawNode(dl, node->left, ImVec2(pos.x, pos.y + baseOffsetY),
-                         fontSize, color, slotCounter, activeSlotIndex, outSlots);
-                drawNode(dl, node->right, ImVec2(pos.x + lSize.x + 2.0f, pos.y),
-                         expFont, IM_COL32(160, 255, 190, 255),
-                         slotCounter, activeSlotIndex, outSlots);
+                drawNodeRaw(dl, node->left, ImVec2(pos.x, pos.y + baseOffsetY),
+                            fontSize, color, slotCounter, activeSlotIndex, outSlots);
+                drawNodeRaw(dl, node->right, ImVec2(pos.x + lSize.x + 2.0f, pos.y),
+                            expFont, IM_COL32(160, 255, 190, 255),
+                            slotCounter, activeSlotIndex, outSlots);
                 return;
             }
 
@@ -326,14 +360,41 @@ public:
             float rY = pos.y + (maxH - rSize.y) * 0.5f;
             float opY = pos.y + (maxH - fontSize) * 0.5f;
 
-            drawNode(dl, node->left, ImVec2(pos.x, lY),
-                     fontSize, color, slotCounter, activeSlotIndex, outSlots);
+            drawNodeRaw(dl, node->left, ImVec2(pos.x, lY),
+                        fontSize, color, slotCounter, activeSlotIndex, outSlots);
             std::string opStr = (node->text == "*") ? "×" : node->text;
+            const float opW = textWidth(opStr, fontSize) + 6.0f;
             dl->AddText(nullptr, fontSize, ImVec2(pos.x + lSize.x + 3.0f, opY),
                         IM_COL32(210, 210, 220, 255), opStr.c_str());
-            drawNode(dl, node->right, ImVec2(pos.x + lSize.x + fontSize * 0.85f, rY),
-                     fontSize, color, slotCounter, activeSlotIndex, outSlots);
+            drawNodeRaw(dl, node->right, ImVec2(pos.x + lSize.x + opW, rY),
+                        fontSize, color, slotCounter, activeSlotIndex, outSlots);
         }
+    }
+
+public:
+    static bool scientificParts(double value, std::string& mantissa, std::string& exponent) {
+        char buffer[64];
+        snprintf(buffer, sizeof(buffer), "%.10g", value);
+        const std::string formatted(buffer);
+        const std::size_t marker = formatted.find_first_of("eE");
+        if (marker == std::string::npos) return false;
+        mantissa = formatted.substr(0, marker);
+        exponent = std::to_string(std::stoi(formatted.substr(marker + 1)));
+        return true;
+    }
+
+    // Mengukur lebar & tinggi blok rumus secara rekursif agar pecahan & akar proporsional
+    static ImVec2 measureNode(const std::shared_ptr<ASTNode>& node, float fontSize) {
+        return measureNodeRaw(normalizeDisplayNode(node), fontSize);
+    }
+
+    // Merender AST menjadi bentuk visual Natural MathPrint (seperti Symbolab / Casio Natural Display)
+    // Sekaligus mendaftarkan bounding box placeholder kotak kosong agar interaktif bisa diklik
+    static void drawNode(ImDrawList* dl, const std::shared_ptr<ASTNode>& node, ImVec2 pos,
+                         float fontSize, ImU32 color,
+                         int& slotCounter, int activeSlotIndex = -1,
+                         std::vector<MathSlotRect>* outSlots = nullptr) {
+        drawNodeRaw(dl, normalizeDisplayNode(node), pos, fontSize, color, slotCounter, activeSlotIndex, outSlots);
     }
 
     static ImVec2 measureBoundedOperator(const std::shared_ptr<ASTNode>& expression,

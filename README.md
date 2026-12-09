@@ -4,6 +4,17 @@ Vektorix is a desktop scientific/engineering calculator built with **C++20**, **
 
 ---
 
+## Download & Install (Windows)
+
+Ready-to-use Windows packages (standalone, zero dependencies, no CMD window) are available on [**GitHub Releases (v0.2.0)**](https://github.com/rafdi03/Vektorix/releases/latest):
+
+- **Windows Installer (`Vektorix-Setup-0.2.0.zip` / `Vektorix-Setup-0.2.0.exe`):** Extract the ZIP, run `Vektorix-Setup-0.2.0.exe`, and click **Next → Install**. Installs per-user (no admin prompt required) with Desktop & Start Menu shortcuts and a standard Windows Uninstaller.
+- **Portable Edition (`Vektorix-Portable-0.2.0.zip`):** Extract the ZIP anywhere and double-click `Vektorix.exe` to launch immediately with zero installation.
+
+> **Windows SmartScreen note:** Since open-source builds are unsigned, Windows may display *"Windows protected your PC"* on the first launch. Click **More info → Run anyway** to proceed.
+
+---
+
 ## Highlights
 
 - **76 electrical/engineering calculators** grouped into 11 categories:
